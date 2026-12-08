@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime"
 	"runtime/pprof"
 	"sort"
 	"time"
@@ -29,7 +30,27 @@ func main() {
 	parseOnly := flag.Bool("parse-only", false, "only parse A2L and data file, print timing")
 	summary := flag.Bool("summary", false, "print only timing and counts instead of all values")
 	cpuProfile := flag.String("cpuprofile", "", "write CPU profile to file")
+	memProfile := flag.String("memprofile", "", "write allocation profile (alloc_space/alloc_objects, inuse at the end) to file")
+	heapAfterParse := flag.String("heapprofile-parse", "", "write heap profile (inuse) right after parsing to file")
+	memRate := flag.Int("memprofilerate", 0, "runtime.MemProfileRate (0 = Go default 512 KiB)")
 	flag.Parse()
+	if *memRate > 0 {
+		runtime.MemProfileRate = *memRate
+	}
+	writeProfile := func(name, path string) {
+		if path == "" {
+			return
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return
+		}
+		defer f.Close()
+		runtime.GC() // up-to-date inuse statistics
+		_ = pprof.Lookup(name).WriteTo(f, 0)
+	}
+	defer writeProfile("allocs", *memProfile)
 	if *cpuProfile != "" {
 		f, err := os.Create(*cpuProfile)
 		if err != nil {
@@ -50,6 +71,8 @@ func main() {
 		os.Exit(1)
 	}
 	t1 := time.Now()
+	writeProfile("heap", *heapAfterParse)
+	defer runtime.KeepAlive(&cd)
 	o := out{Errors: map[string]string{}}
 	if *parseOnly {
 		o.ParseMs = float64(t1.Sub(t0).Microseconds()) / 1000
