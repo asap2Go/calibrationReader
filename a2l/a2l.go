@@ -1,11 +1,11 @@
 package a2l
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"bytes"
 	"runtime"
 	"strings"
 	"time"
