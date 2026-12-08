@@ -1,18 +1,19 @@
 package a2l
 
 import (
-	"errors"
-	"strconv"
+	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/rs/zerolog/log"
 )
 
-const expectedNumberOfTokens = 3000000
-
 var tokenList []string
 var moduleCount uint32
+
+// object counts seen by the tokenizer, used to presize the module maps
+var characteristicCount, measurementCount, axisPtsCount int
 
 type tokenGenerator struct {
 	index int
@@ -43,32 +44,15 @@ func (tg *tokenGenerator) previous() {
 func buildTokenGeneratorFromString(str string) (tokenGenerator, error) {
 	//initialize moduleCount to zero
 	moduleCount = 0
+	characteristicCount, measurementCount, axisPtsCount = 0, 0, 0
 
 	//replace escaped quotation marks
-	str = strings.ReplaceAll(str, `\"`, `'`)
+	if strings.Contains(str, `\"`) {
+		str = strings.ReplaceAll(str, `\"`, `'`)
+	}
 
-	//Split text file into lines and the lines into words separated by whitespace
-	var locTokens []chan []string
-	tokenList = make([]string, 0, expectedNumberOfTokens)
-	lines := strings.Split(str, "\n")
-	for i := 0; i < numProc; i++ {
-		//calculate start and end for the slices each go routine is given to parse
-		start := (len(lines) / numProc) * i
-		end := start + (len(lines) / numProc)
-		if i+1 == numProc {
-			//integer divisions might round up or down, so we make sure that we get the "real" end here
-			end = len(lines)
-		}
-		c := make(chan []string, 1)
-		locTokens = append(locTokens, c)
-		go tokenBuilderRoutine(lines[start:end], c)
-	}
-	//collect token lists from channels
-	for _, c := range locTokens {
-		for t := range c {
-			tokenList = append(tokenList, t...)
-		}
-	}
+	tokenList = scanTokensParallel(str, numProc)
+	countObjects(tokenList)
 	tokenList = append(tokenList, emptyToken)
 	tg := tokenGenerator{}
 	tg.index = 0
@@ -85,267 +69,285 @@ func buildTokenGeneratorFromString(str string) (tokenGenerator, error) {
 	return tg, nil
 }
 
-func tokenBuilderRoutine(lines []string, c chan []string) {
-	//initialize fields with the expected capacity of tokens it will have to hold in order to avoid reallocations
-	fields := make([][]string, 0, expectedNumberOfTokens/numProc)
-	for _, l := range lines {
-		if strings.TrimSpace(l) != emptyToken {
-			fields = append(fields, strings.Fields(l))
-		}
-	}
-	c <- buildTokenList(fields)
-	close(c)
+// wordScanner yields whitespace separated words of a string without copying.
+// Words are substrings of the input, so no allocation happens per word.
+type wordScanner struct {
+	s   string
+	pos int
+	// special is true when the last returned word contains '"' or '/'
+	special bool
 }
 
-func buildTokenList(str [][]string) []string {
-	var err error
-	tl := make([]string, 0, expectedNumberOfTokens/numProc)
-	currentOuterIndex := 0
-	currentInnerIndex := 0
-	firstRun := true
-	t := emptyToken
-	//build a list of all valid tokens and push them onto tl.
-	for {
-		t, err = buildNextValidToken(&currentOuterIndex, &currentInnerIndex, str, firstRun)
-		firstRun = false
-		if err != nil {
-			return tl
+// byte classes: 1 = whitespace, 2 = '"' or '/'
+var byteClass = func() (t [256]uint8) {
+	for _, c := range " \t\n\r\v\f" {
+		t[c] = 1
+	}
+	t['"'], t['/'] = 2, 2
+	return
+}()
+
+// next returns the next word or "" at the end of input.
+func (w *wordScanner) next() string {
+	s, i := w.s, w.pos
+	for i < len(s) && byteClass[s[i]] == 1 {
+		i++
+	}
+	start := i
+	var cls uint8
+	for i < len(s) {
+		c := byteClass[s[i]]
+		if c == 1 {
+			break
 		}
-		if t != emptyToken {
-			if strings.Contains(t, "*/") && !strings.Contains(t, "*/") {
-				log.Warn().Msg("Triggered reset! at token: " + t)
-				//make sure that the goroutine did not start in the middle of a multiline comment.
-				//if so then delete all previous tokens as they are part of the comment.
-				//the buildNextValidToken routine only checks for the start of a multiline comment.
-				//so the delimiter of such a comment would end up here.
-				tl = make([]string, 0, expectedNumberOfTokens/numProc)
-			} else {
-				if t == beginModuleToken {
-					//count the number of modules so the program can decide whether it is allowed to parse multithreaded.
-					//atomic is used so several goroutines can update the variable.
-					atomic.AddUint32(&moduleCount, 1)
+		cls |= c
+		i++
+	}
+	w.pos = i
+	w.special = cls&2 != 0
+	return s[start:i]
+}
+
+// skipLine moves to the beginning of the next line.
+func (w *wordScanner) skipLine() {
+	i := strings.IndexByte(w.s[w.pos:], '\n')
+	if i < 0 {
+		w.pos = len(w.s)
+		return
+	}
+	w.pos += i + 1
+}
+
+// tokenScanner splits an A2L text into tokens:
+//   - words are separated by whitespace
+//   - a word containing "//" drops the rest of the line (including the word)
+//   - "/*" ... "*/" comments are skipped word-wise
+//   - quoted text is joined with single spaces until the quotation marks are balanced
+//   - "/begin X" and "/end X" are joined to one token
+//
+// Between two tokens the scanner has no state besides its position. Two
+// scanners that start a token at the same offset therefore produce identical
+// token streams from there on, which is what the parallel tokenizer relies on.
+type tokenScanner struct {
+	w  wordScanner
+	sb strings.Builder
+}
+
+// nextToken returns the next token and the offset of its first byte; ok is false at the end.
+func (ts *tokenScanner) nextToken() (tok string, start int, ok bool) {
+	w := &ts.w
+	t := w.next()
+	for t != "" {
+		start = w.pos - len(t)
+		if !w.special {
+			// fast path: plain word without quotes, comments or "/begin"/"/end"
+			return t, start, true
+		}
+		lc := strings.Index(t, beginLineCommentToken)
+		mlc := strings.Index(t, beginMultilineCommentToken)
+		if qt := strings.IndexByte(t, '"'); qt >= 0 {
+			if mlc != -1 && mlc < qt {
+				t = skipComment(w, t)
+				continue
+			}
+			if lc != -1 && lc < qt {
+				w.skipLine()
+				t = w.next()
+				continue
+			}
+			quotes := strings.Count(t, quotationMarkToken)
+			if quotes%2 == 0 {
+				return t, start, true
+			}
+			ts.sb.Reset()
+			ts.sb.WriteString(t)
+			for {
+				n := w.next()
+				if n == "" {
+					break
 				}
-				tl = append(tl, t)
+				ts.sb.WriteByte(' ')
+				ts.sb.WriteString(n)
+				quotes += strings.Count(n, quotationMarkToken)
+				if quotes%2 == 0 {
+					break
+				}
 			}
-		} else {
+			return ts.sb.String(), start, true
+		}
+		if lc != -1 {
+			w.skipLine()
+			t = w.next()
+			continue
+		}
+		if mlc != -1 {
+			t = skipComment(w, t)
+			continue
+		}
+		if !strings.Contains(t, endMultilineCommentToken) && (strings.Contains(t, "/begin") || strings.Contains(t, "/end")) {
+			n := w.next()
+			if n == "" {
+				return "", 0, false
+			}
+			return t + spaceToken + n, start, true
+		}
+		return t, start, true
+	}
+	return "", 0, false
+}
+
+// scanTokens tokenizes the whole string sequentially.
+func scanTokens(str string, tl []string) []string {
+	ts := tokenScanner{w: wordScanner{s: str}}
+	for {
+		t, _, ok := ts.nextToken()
+		if !ok {
 			return tl
 		}
+		tl = append(tl, t)
 	}
 }
 
-func buildNextValidToken(currentOuterIndex *int, currentInnerIndex *int, str [][]string, firstRun bool) (string, error) {
-	var err error
-	var t string
-	if !firstRun {
-		t, err = moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
-		if err != nil {
-			return emptyToken, err
-		}
-	} else {
-		if *currentOuterIndex < len(str) {
-			if *currentInnerIndex < len(str[*currentOuterIndex]) {
-				t = str[*currentOuterIndex][*currentInnerIndex]
-				firstRun = false
-			} else {
-				err = errors.New("index out of bounds with inner index " + strconv.Itoa(*currentInnerIndex) + " of " + strconv.Itoa(len(str[*currentOuterIndex])))
-				return emptyToken, err
-			}
-		} else {
-			err = errors.New("index out of bounds with outer index " + strconv.Itoa((*currentOuterIndex)) + " of " + strconv.Itoa(len(str)))
-			return emptyToken, err
-		}
-	}
-start:
-	if t == emptyToken {
-		return emptyToken, errors.New("reached eof")
-	} else if strings.Contains(t, quotationMarkToken) {
-		qtp := strings.Index(t, quotationMarkToken)
-		lcp := strings.Index(t, beginLineCommentToken)
-		mlcp := strings.Index(t, beginMultilineCommentToken)
-		if mlcp != -1 && mlcp < qtp {
-			//if the beginning of a multiline comment is present and its position is before the quotation mark, then skip the comment
-			t, err = skipMultilineComment(currentOuterIndex, currentInnerIndex, str)
-			if err != nil {
-				return emptyToken, err
-			}
-			goto start //if you use recursion then defer will stack up until you finally return and then jump x number of valid tokens.
-		} else if lcp != -1 && lcp < qtp {
-			//if the a line comment is present and its position is before the quotation mark, then skip the comment
-			t, err = skipLineComment(currentOuterIndex, currentInnerIndex, str)
-			if err != nil {
-				return emptyToken, err
-			}
-			goto start //if you use recursion then defer will stack up until you finally return and then jump x number of valid tokens.
-		} else {
-			//the quoatation mark is before the comment chars, so they override the comment function.
-			//This might seem strange but this is how most a2l creators work.
-			//therefore the text in quoatation marks is parsed and not partially skipped.
-			textInQuotationMarks, err := getTextInQuotationMarks(currentOuterIndex, currentInnerIndex, str)
-			if err != nil {
-				return emptyToken, err
-			}
-			return textInQuotationMarks, nil
-		}
-	} else if strings.Contains(t, beginLineCommentToken) {
-		t, err = skipLineComment(currentOuterIndex, currentInnerIndex, str)
-		if err != nil {
-			return emptyToken, err
-		}
-		goto start //if you use recursion then defer will stack up until you finally return and then jump x number of valid tokens.
-	} else if strings.Contains(t, beginMultilineCommentToken) {
-		t, err = skipMultilineComment(currentOuterIndex, currentInnerIndex, str)
-		if err != nil {
-			return emptyToken, err
-		}
-		goto start //if you use recursion then defer will stack up until you finally return and then jump x number of valid tokens.
-	} else if strings.Contains(t, slashToken) && !strings.Contains(t, endMultilineCommentToken) {
-		twoWordedKeyword, err := getTwoWordedToken(currentOuterIndex, currentInnerIndex, str)
-		if err != nil {
-			return emptyToken, err
-		}
-		return twoWordedKeyword, nil
-	} else {
-		return t, nil
-	}
+// parallelMinSize is the input size from which tokenizing is split across goroutines.
+var parallelMinSize = 1 << 20
+
+type tokenChunk struct {
+	tokens  []string
+	offsets []int // start offset of each token
+	endPos  int   // scanner position after the last token
 }
 
-// skipLineComment if a "//" is detected the token generator moves to the next line (currentOuterIndex++)
-func skipLineComment(currentOuterIndex *int, currentInnerIndex *int, str [][]string) (string, error) {
-	if strings.Contains(str[*currentOuterIndex][*currentInnerIndex], beginLineCommentToken) {
-		//move to the next line and reset inner index to 0 (first word in new line)
-		if *currentOuterIndex < len(str)-1 {
-			*currentOuterIndex++
-			*currentInnerIndex = 0
-			return str[*currentOuterIndex][*currentInnerIndex], nil
-		} else {
-			return emptyToken, errors.New("reached eof")
-		}
-
-	} else {
-		return emptyToken, errors.New("no comment found")
+// scanTokensParallel tokenizes chunks of the input speculatively in parallel.
+// Each chunk starts at a line start and assumes it is not inside a comment or
+// string. When merging, the scanner of the preceding part continues past its
+// chunk end until it starts a token at an offset where the next chunk also
+// started one; from that point on both streams are identical, so the rest of
+// the next chunk is taken over. If a chunk started inside a comment or string,
+// its wrong leading tokens are thereby discarded automatically.
+func scanTokensParallel(str string, workers int) []string {
+	if workers < 2 || len(str) < parallelMinSize {
+		return scanTokens(str, make([]string, 0, len(str)/8+16))
 	}
-}
+	bounds := make([]int, workers+1)
+	bounds[workers] = len(str)
+	for i := 1; i < workers; i++ {
+		p := len(str) * i / workers
+		if p < bounds[i-1] {
+			p = bounds[i-1]
+		}
+		if nl := strings.IndexByte(str[p:], '\n'); nl >= 0 {
+			p += nl + 1
+		} else {
+			p = len(str)
+		}
+		bounds[i] = p
+	}
+	chunks := make([]tokenChunk, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			lo, hi := bounds[i], bounds[i+1]
+			ts := tokenScanner{w: wordScanner{s: str, pos: lo}}
+			c := tokenChunk{tokens: make([]string, 0, (hi-lo)/8+16), offsets: make([]int, 0, (hi-lo)/8+16)}
+			for ts.w.pos < hi {
+				t, start, ok := ts.nextToken()
+				if !ok {
+					break
+				}
+				if start >= hi {
+					// token belongs to the next chunk; do not consume it
+					ts.w.pos = start
+					break
+				}
+				c.tokens = append(c.tokens, t)
+				c.offsets = append(c.offsets, start)
+			}
+			c.endPos = ts.w.pos
+			chunks[i] = c
+		}(i)
+	}
+	wg.Wait()
 
-// skipLineComment if a "/*" is detected then token generator gets the next token until a "*/" is reached.
-// it will then return the next raw value token after the comment
-func skipMultilineComment(currentOuterIndex *int, currentInnerIndex *int, str [][]string) (string, error) {
-	var err error
-	t := str[*currentOuterIndex][*currentInnerIndex]
-	if strings.Contains(t, beginMultilineCommentToken) && !strings.Contains(t, endMultilineCommentToken) {
-		//Get the next token in a Loop
+	total := 0
+	for _, c := range chunks {
+		total += len(c.tokens)
+	}
+	tl := make([]string, 0, total+1)
+	tl = append(tl, chunks[0].tokens...)
+	ts := tokenScanner{w: wordScanner{s: str, pos: chunks[0].endPos}}
+	for j := 1; j < workers; j++ {
+		c := &chunks[j]
+		// continue the sequential stream until it meets a token start of chunk j
 		for {
-			t, err = moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
-			//Until the delimiter of the multiline comment is found
-			if err != nil {
-				return emptyToken, err
+			save := ts.w.pos
+			t, start, ok := ts.nextToken()
+			if !ok {
+				return tl
 			}
-			if strings.Contains(t, endMultilineCommentToken) {
-				t, err = moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
-				return t, err
-			} else if t == emptyToken {
-				log.Err(err).Msg("exit multi line comment due to EOF")
-				err = errors.New("reached eof")
-				return emptyToken, err
+			if start >= bounds[j+1] {
+				// passed chunk j completely without meeting it (chunk inside a comment/string)
+				ts.w.pos = save
+				break
 			}
-
+			if k := sort.SearchInts(c.offsets, start); k < len(c.offsets) && c.offsets[k] == start {
+				tl = append(tl, c.tokens[k:]...)
+				ts.w.pos = c.endPos
+				break
+			}
+			tl = append(tl, t)
 		}
-	} else if strings.Contains(t, beginMultilineCommentToken) && strings.Contains(t, endMultilineCommentToken) {
-		t, err = moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
-		return t, err
-	} else {
-		err = errors.New("reached eof")
-		return emptyToken, err
+	}
+	for {
+		t, _, ok := ts.nextToken()
+		if !ok {
+			return tl
+		}
+		tl = append(tl, t)
 	}
 }
 
-func getTextInQuotationMarks(currentOuterIndex *int, currentInnerIndex *int, str [][]string) (string, error) {
-	//Get the next token in a Loop
-	var err error
-	t := str[*currentOuterIndex][*currentInnerIndex]
-	if strings.Count(t, quotationMarkToken) == 0 {
-		err = errors.New("no quotation mark found")
-		return emptyToken, err
-	} else if strings.Count(t, quotationMarkToken)%2 != 0 {
-		//in case there is an odd number of quoatation marks we continue
-		var numQuot int
-		textInQuotationMarks := t
-		for {
-			t, err = moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
-			if err != nil {
-				return emptyToken, err
-			}
-			textInQuotationMarks = textInQuotationMarks + spaceToken + t
-			//Until there is an even number of quotation marks
-			numQuot = strings.Count(textInQuotationMarks, quotationMarkToken)
-			if numQuot%2 == 0 {
-				return textInQuotationMarks, nil
-			}
+// countObjects sets the module and object counters from the token list.
+func countObjects(tl []string) {
+	for _, t := range tl {
+		if len(t) < 6 || t[0] != '/' || t[1] != 'b' {
+			continue
 		}
-	} else {
-		//in case there is an even number of quoatation marks we only need the current token
-		textInQuotationMarks := t
-		return textInQuotationMarks, nil
+		switch t {
+		case beginModuleToken:
+			atomic.AddUint32(&moduleCount, 1)
+		case "/begin CHARACTERISTIC":
+			characteristicCount++
+		case "/begin MEASUREMENT":
+			measurementCount++
+		case "/begin AXIS_PTS":
+			axisPtsCount++
+		}
 	}
 }
 
-// moveToNextRawValue returns back the next valid, white space separated value.
-// in case the line ends it restarts on the next line
-// in case there are no lines left and no words within the last line it will return an empty token
-// which is used to signal the parser that the eof has been reached.
-func moveToNextRawValue(currentOuterIndex *int, currentInnerIndex *int, str [][]string) (string, error) {
-	//If there are still tokens left in the current line
-	if len(str[*currentOuterIndex])-1 > *currentInnerIndex && len(str[*currentOuterIndex]) > 0 {
-		//move to the next token of the current line
-		*currentInnerIndex++
-		//If there are no tokens left in the current line
-		return str[*currentOuterIndex][*currentInnerIndex], nil
-	} else if len(str[*currentOuterIndex])-1 == *currentInnerIndex && len(str)-1 == *currentOuterIndex && str[*currentOuterIndex][*currentInnerIndex] != emptyToken {
-		str[*currentOuterIndex] = append(str[*currentOuterIndex], emptyToken)
-		*currentInnerIndex++
-		//reached EOF
-		return emptyToken, errors.New("reached eof")
-	} else if len(str[*currentOuterIndex])-1 == *currentInnerIndex && len(str)-1 > *currentOuterIndex {
-		//then go the next line and move to its first token
-		*currentOuterIndex++
-		*currentInnerIndex = 0
-		if len(str[*currentOuterIndex]) > 0 {
-			return str[*currentOuterIndex][*currentInnerIndex], nil
-		} else {
-			return moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
+// skipComment skips a multiline comment that starts in word t and returns the next word after it.
+func skipComment(w *wordScanner, t string) string {
+	if strings.Contains(t, endMultilineCommentToken) {
+		return w.next()
+	}
+	for {
+		n := w.next()
+		if n == "" {
+			return ""
 		}
-
-	} else {
-		return emptyToken, errors.New("unexpected error in token generation while trying to moveToNextRawValue")
+		if strings.Contains(n, endMultilineCommentToken) {
+			return w.next()
+		}
 	}
 }
 
-// isKeyword is used in the matrixDim parser to detected when there are no dimensions left to parse
-// this is necessary because not every version of the a2l standard has a clear rule about how many dimensions should be expected
-// or are necessary to define ("1 0 0" and "1" are both valid descriptions for a curve)
 func isKeyword(str string) bool {
 	//look whether the given string is contained in the list of
 	//valid a2l tokens as defined in tokens.go
 	_, exists := keywordMap[str]
 	return exists
-}
-
-// getTwoWordedToken handles keywords that contain a / like e.g. "/begin CHARACTERISTIC"
-func getTwoWordedToken(currentOuterIndex *int, currentInnerIndex *int, str [][]string) (string, error) {
-	var err error
-	t := str[*currentOuterIndex][*currentInnerIndex]
-	if strings.Contains(t, "/begin") || strings.Contains(t, "/end") {
-		twoWordedToken := t
-		t, err = moveToNextRawValue(currentOuterIndex, currentInnerIndex, str)
-		if err != nil {
-			return emptyToken, err
-		}
-		twoWordedToken = twoWordedToken + spaceToken + t
-		return twoWordedToken, nil
-
-	} else {
-		err = errors.New("no /begin or /end token found")
-		return emptyToken, err
-	}
 }
 
 // mock function for testing purposes
@@ -354,4 +356,11 @@ func newTokenGenerator() tokenGenerator {
 	tok := tokenGenerator{}
 	tok.index = 0
 	return tok
+}
+
+func atLeast(n, min int) int {
+	if n < min {
+		return min
+	}
+	return n
 }

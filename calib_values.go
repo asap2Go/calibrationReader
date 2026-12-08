@@ -2,6 +2,8 @@ package calibrationReader
 
 import (
 	"fmt"
+	"runtime"
+	"sync"
 
 	"github.com/asap2Go/calibrationReader/a2l"
 )
@@ -50,13 +52,42 @@ func (cd *CalibrationData) ReadAllValues() (map[string]a2l.CalibrationValues, ma
 		return vals, errs
 	}
 	mem := hexMemory(cd.Hex)
-	for _, n := range m.CalibrationObjectNames() {
-		v, err := m.ReadValues(n, mem)
-		if err != nil {
-			errs[n] = err
+	names := m.CalibrationObjectNames()
+	type result struct {
+		name string
+		v    a2l.CalibrationValues
+		err  error
+	}
+	// decoding only reads the module and the memory image, so it can run in parallel
+	workers := runtime.NumCPU()
+	jobs := make(chan string, 1024)
+	results := make(chan result, 1024)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for n := range jobs {
+				v, err := m.ReadValues(n, mem)
+				results <- result{n, v, err}
+			}
+		}()
+	}
+	go func() {
+		for _, n := range names {
+			jobs <- n
+		}
+		close(jobs)
+		wg.Wait()
+		close(results)
+	}()
+	vals = make(map[string]a2l.CalibrationValues, len(names))
+	for r := range results {
+		if r.err != nil {
+			errs[r.name] = r.err
 			continue
 		}
-		vals[n] = v
+		vals[r.name] = r.v
 	}
 	return vals, errs
 }

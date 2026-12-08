@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
+	"bytes"
 	"runtime"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/rs/zerolog/log"
 )
@@ -141,11 +142,22 @@ func readFileToString(filepath string) (string, error) {
 }
 
 func cleanBytesString(bs []byte) string {
-	//remove escaped characters
-	re := regexp.MustCompile(`\\.`)
-	escapedBytesString := re.ReplaceAll(bs, []byte("$1"))
+	//remove escaped characters (backslash plus the following character, as the
+	//former regexp `\\.` -> "" did) without running a regexp over the whole file
+	if bytes.IndexByte(bs, '\\') >= 0 {
+		out := make([]byte, 0, len(bs))
+		for i := 0; i < len(bs); i++ {
+			if bs[i] == '\\' && i+1 < len(bs) && bs[i+1] != '\n' {
+				_, size := utf8.DecodeRune(bs[i+1:])
+				i += size
+				continue
+			}
+			out = append(out, bs[i])
+		}
+		bs = out
+	}
 	//convert byte array to string
-	str := string(escapedBytesString)
+	str := string(bs)
 	//remove unprintable chars at the start and end of the a2l file
 	str = strings.TrimFunc(str, func(r rune) bool {
 		return !unicode.IsGraphic(r)

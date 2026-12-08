@@ -45,9 +45,9 @@ type Module struct {
 func parseModule(tok *tokenGenerator) (Module, error) {
 	//Bulk init of an average number of objects contained in a modern a2l-file.
 	myModule := Module{}
-	myModule.AxisPts = make(map[string]axisPts, 1000)
+	myModule.AxisPts = make(map[string]axisPts, atLeast(axisPtsCount, 16))
 	myModule.blobs = make(map[string]blob, 5)
-	myModule.Characteristics = make(map[string]Characteristic, 10000)
+	myModule.Characteristics = make(map[string]Characteristic, atLeast(characteristicCount, 16))
 	myModule.CompuMethods = make(map[string]CompuMethod, 1000)
 	myModule.CompuTabs = make(map[string]CompuTab, 1000)
 	myModule.CompuVTabs = make(map[string]CompuVTab, 1000)
@@ -56,7 +56,7 @@ func parseModule(tok *tokenGenerator) (Module, error) {
 	myModule.Groups = make(map[string]group, 1000)
 	myModule.ifData = make(map[string]IfData, 1000)
 	myModule.instances = make(map[string]instance, 10)
-	myModule.Measurements = make(map[string]measurement, 10000)
+	myModule.Measurements = make(map[string]measurement, atLeast(measurementCount, 16))
 	myModule.RecordLayouts = make(map[string]RecordLayout, 1000)
 	myModule.transformers = make(map[string]transformer, 10)
 	myModule.typeDefAxis = make(map[string]typeDefAxis, 10)
@@ -328,9 +328,9 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	//Bulk init of an average number of objects contained in a modern a2l-file.
 	log.Info().Msg("creating maps for module subtypes")
 	myModule := Module{}
-	myModule.AxisPts = make(map[string]axisPts, 1000)
+	myModule.AxisPts = make(map[string]axisPts, atLeast(axisPtsCount, 16))
 	myModule.blobs = make(map[string]blob, 5)
-	myModule.Characteristics = make(map[string]Characteristic, 10000)
+	myModule.Characteristics = make(map[string]Characteristic, atLeast(characteristicCount, 16))
 	myModule.CompuMethods = make(map[string]CompuMethod, 1000)
 	myModule.CompuTabs = make(map[string]CompuTab, 1000)
 	myModule.CompuVTabs = make(map[string]CompuVTab, 1000)
@@ -339,7 +339,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	myModule.Groups = make(map[string]group, 1000)
 	myModule.ifData = make(map[string]IfData, 1000)
 	myModule.instances = make(map[string]instance, 10)
-	myModule.Measurements = make(map[string]measurement, 10000)
+	myModule.Measurements = make(map[string]measurement, atLeast(measurementCount, 16))
 	myModule.RecordLayouts = make(map[string]RecordLayout, 1000)
 	myModule.transformers = make(map[string]transformer, 10)
 	myModule.typeDefAxis = make(map[string]typeDefAxis, 10)

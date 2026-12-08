@@ -3,11 +3,8 @@ package srec19
 import (
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"os"
 	"runtime"
-	"strings"
-	"sync"
 
 	"github.com/rs/zerolog/log"
 )
@@ -99,103 +96,17 @@ var (
 
 // parseHex parses a hex-file given as an slice of strings and return a hex struct containing the data in byte form with all the addresses attached.
 func parseHex(lines []string) (map[uint32]byte, error) {
-	var h map[uint32]byte
-	var err error
-
-	//the initial capacity of dataBytes and records should be enough to parse a 10MB file without reallocation
-	// size the containers from the input instead of a fixed 5M entries,
-	// which cost ~200 MB RSS and ~80 ms even for tiny files
-	dataBytes := 0
+	est := 0
 	for _, l := range lines {
-		if len(l) > 12 {
-			dataBytes += (len(l) - 12) / 2
+		est += len(l) / 2
+	}
+	d := newDecoder(est)
+	for _, l := range lines {
+		if err := d.line(l); err != nil {
+			return d.h, err
 		}
 	}
-	h = make(map[uint32]byte, dataBytes)
-	recs := make([]*record, 0, len(lines))
-
-	//locRecord contains slices of records that the individual parsers in the goroutines produced
-	//this way we can ensure that the order of the records remains correct
-	//because the positions of the return values are determined by the position of the channel within locRecord
-	var locRecord []chan []*record
-	for i := 0; i < numProc; i++ {
-		//calculate start and end for the slices each go routine is given to parse
-		start := (len(lines) / numProc) * i
-		end := start + (len(lines) / numProc)
-		if i+1 == numProc {
-			//integer divisions might round up or down, so we make sure that we get the "real" end here
-			end = len(lines)
-		}
-		c := make(chan []*record, len(lines))
-		locRecord = append(locRecord, c)
-		go parseRecordRoutine(c, lines[start:end])
-	}
-	//collect records from channels
-	for _, c := range locRecord {
-		for r := range c {
-			recs = append(recs, r...)
-		}
-	}
-
-	if validateChecksums {
-		//start validation of all checksums
-		wgChecksum := new(sync.WaitGroup)
-		wgChecksum.Add(numProc)
-		vcsChan := make(chan bool, numProc)
-		for i := 0; i < numProc; i++ {
-			//calculate start and end for the slices each go routine is given to validate
-			start := (len(recs) / numProc) * i
-			end := start + (len(recs) / numProc)
-			if i+1 == numProc {
-				//integer divisions might round up or down, so we make sure that we get the "real" end here
-				end = len(recs)
-			}
-			go validateChecksumsRoutine(wgChecksum, vcsChan, recs[start:end])
-		}
-
-		//check whether all checksums have been calculated as valid
-		wgChecksum.Wait()
-		close(vcsChan)
-		if len(vcsChan) != 0 {
-			for v := range vcsChan {
-				if !v {
-					err = errors.New("invalid checksums detected")
-					return h, err
-				}
-			}
-		}
-	}
-
-	//calculate final data structure
-	var locData []chan []dataByte
-	for i := 0; i < numProc; i++ {
-		//calculate start and end for the slices each go routine is given to calculate the final data from
-		start := (len(recs) / numProc) * i
-		end := start + (len(recs) / numProc)
-		if i+1 == numProc {
-			//integer divisions might round up or down, so we make sure that we get the "real" end here
-			end = len(recs)
-		}
-		c := make(chan []dataByte, 1)
-		go calcDataRoutine(c, recs[start:end])
-		locData = append(locData, c)
-	}
-	//collect data from channels
-	for _, c := range locData {
-		for rec := range c {
-			for _, data := range rec {
-				val, exists := h[data.address]
-				//make sure no addresses are defined twice which would indicate a severe error
-				if exists {
-					err = errors.New("colliding address values at address " + fmt.Sprint(data.address) + " value1 " + fmt.Sprint(val) + " and value2 " + fmt.Sprint(data.value))
-					return h, err
-				}
-				h[data.address] = data.value
-			}
-		}
-	}
-
-	return h, nil
+	return d.h, nil
 }
 
 // readFileToString returns a string by reading a document from a given filepath.
@@ -211,22 +122,12 @@ func readFileToString(filepath string) (string, error) {
 
 // ParseFromFile parses a hex file from a given filepath and return a hex struct containing all data as bytes with their addresses.
 func ParseFromFile(filepath string) (map[uint32]byte, error) {
-	var h map[uint32]byte
-	var text string
-	var err error
-
-	text, err = readFileToString(filepath)
+	text, err := readFileToString(filepath)
 	if err != nil {
 		log.Err(err).Msg("hex test-file could not be read")
-		return h, err
+		return nil, err
 	}
-	//split the text into lines
-	lines := strings.Split(text, "\r\n")
-	if len(lines) == 1 {
-		//in case unix line terminator is used.
-		lines = strings.Split(text, "\n")
-	}
-	h, err = parseHex(lines)
+	h, err := decodeText(text)
 	if err != nil {
 		log.Err(err).Msg("failed parsing with error")
 		return h, err
@@ -234,24 +135,6 @@ func ParseFromFile(filepath string) (map[uint32]byte, error) {
 	return h, nil
 }
 
-// parseRecordRoutine calls the parseRecord method for each line given and return them via a channel.
-func parseRecordRoutine(c chan []*record, lines []string) {
-	var recs []*record
-	for _, l := range lines {
-		if len(strings.TrimSpace(l)) == 0 {
-			continue
-		}
-		r, err := parseRecord(l)
-		if err != nil {
-			// skip malformed lines instead of silently dropping the rest of the chunk
-			log.Warn().Err(err).Str("line", l).Msg("skipping invalid S-record")
-			continue
-		}
-		recs = append(recs, r)
-	}
-	c <- recs
-	close(c)
-}
 
 // hexToByte converts a two character hexString to a single byte. fails if input is too long or not valid hex.
 func hexToByte(str string) (byte, error) {

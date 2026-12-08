@@ -3,6 +3,7 @@ package calibrationReader
 import (
 	"encoding/hex"
 	"encoding/xml"
+	"fmt"
 	"math"
 	"os"
 	"strconv"
@@ -168,3 +169,21 @@ func checkAgainstCDFX(t *testing.T, dataFile string) {
 
 func TestValuesAgainstCDFXHex(t *testing.T) { checkAgainstCDFX(t, "testing/ASAP2_Demo_V171.hex") }
 func TestValuesAgainstCDFXS19(t *testing.T) { checkAgainstCDFX(t, "testing/ASAP2_Demo_V171.s19") }
+
+func TestReadAllValuesParallelMatchesSequential(t *testing.T) {
+	cd, err := ReadCalibration("testing/ASAP2_Demo_V171.a2l", "testing/ASAP2_Demo_V171.hex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, errs := cd.ReadAllValues()
+	m, _ := cd.Module()
+	for _, n := range m.CalibrationObjectNames() {
+		v, err := cd.ReadValues(n)
+		if (err != nil) != (errs[n] != nil) {
+			t.Fatalf("%s: error mismatch %v vs %v", n, err, errs[n])
+		}
+		if err == nil && fmt.Sprint(v) != fmt.Sprint(all[n]) {
+			t.Fatalf("%s: parallel result differs", n)
+		}
+	}
+}

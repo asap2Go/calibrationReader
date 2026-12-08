@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/pprof"
 	"sort"
 	"time"
 
@@ -27,7 +28,17 @@ func main() {
 	only := flag.String("name", "", "decode only this object")
 	parseOnly := flag.Bool("parse-only", false, "only parse A2L and data file, print timing")
 	summary := flag.Bool("summary", false, "print only timing and counts instead of all values")
+	cpuProfile := flag.String("cpuprofile", "", "write CPU profile to file")
 	flag.Parse()
+	if *cpuProfile != "" {
+		f, err := os.Create(*cpuProfile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		_ = pprof.StartCPUProfile(f)
+		defer pprof.StopCPUProfile()
+	}
 	if *a2lPath == "" || *dataPath == "" {
 		flag.Usage()
 		os.Exit(2)
