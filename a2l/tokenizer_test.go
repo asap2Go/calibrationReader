@@ -22,7 +22,7 @@ func TestTokenizerTokenCounts(t *testing.T) {
 		if _, err := buildTokenGeneratorFromString(string(b)); err != nil {
 			t.Fatal(err)
 		}
-		if got := len(tokenList); got != want {
+		if got := tokenCount(); got != want {
 			t.Errorf("%s: %d tokens, want %d", file, got, want)
 		}
 	}
@@ -34,8 +34,8 @@ func TestTokenizerCommentsAndStrings(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"/begin MODULE", "m", "\"long text across lines\"", "a", "b", "\"x\"", "/end MODULE", ""}
-	if strings.Join(tokenList, "|") != strings.Join(want, "|") {
-		t.Fatalf("got %q, want %q", tokenList, want)
+	if got := tokens.strings(); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q, want %q", got, want)
 	}
 }
 
@@ -73,7 +73,8 @@ func TestParallelTokenizerMatchesSequential(t *testing.T) {
 	for name, in := range inputs {
 		want := scanTokens(in, nil)
 		for workers := 2; workers <= 97; workers += 5 {
-			got := scanTokensParallel(in, workers)
+			store := scanTokensParallel(in, workers)
+			got := store.strings()
 			if strings.Join(got, "\x00") != strings.Join(want, "\x00") {
 				t.Fatalf("%s with %d workers: %d tokens, want %d", name, workers, len(got), len(want))
 			}

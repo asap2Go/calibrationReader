@@ -76,7 +76,7 @@ func ParseFromFile(filepath string) (A2L, error) {
 	a, err = parseA2l(&tg)
 	//the token list is a package global; release it so it does not keep
 	//several MB of token headers alive for the lifetime of the program
-	tokenList = nil
+	releaseTokens()
 	if err != nil {
 		log.Err(err).Msg("failed parsing with error:")
 		return a, err

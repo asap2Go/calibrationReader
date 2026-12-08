@@ -410,8 +410,8 @@ forLoop:
 
 	log.Info().Int("startIndex", startIndex).Msg("MODULE begins at index")
 	//find /end MODULE token
-	for i := len(tokenList) - 1; i >= 0; i-- {
-		if tokenList[i] == endModuleToken {
+	for i := tokenCount() - 1; i >= 0; i-- {
+		if tokenAt(i) == endModuleToken {
 			endIndex = i
 		}
 	}
