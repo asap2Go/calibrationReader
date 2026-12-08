@@ -377,6 +377,7 @@ forLoop:
 	// every parser goroutine collects its objects in its own moduleParts;
 	// no channels, so no lock contention between the parsers
 	parts := make([]moduleParts, numProc)
+	collectors := startCollectors(&myModule, parts)
 
 	var startIndex int
 	var endIndex int
@@ -406,6 +407,7 @@ forLoop:
 		go parseModuleMainLoop(wgParsers, minIndex, maxIndex, &parts[i])
 	}
 	wgParsers.Wait()
+	collectors.finish()
 	mergeModuleParts(&myModule, parts)
 
 	tok.index = endIndex
@@ -421,6 +423,7 @@ forLoop:
 func parseModuleMainLoop(wg *sync.WaitGroup, minIndex int, maxIndex int, parts *moduleParts) {
 
 	defer wg.Done()
+	defer parts.flush() // deferred calls run in reverse order: flush before wg.Done
 
 	tg := tokenGenerator{}
 	tg.index = minIndex
@@ -470,7 +473,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.axisPts = append(parts.axisPts, bufAxisPts)
+			parts.axisPts.add(bufAxisPts)
 			log.Info().Msg("module axisPts successfully parsed")
 		case beginBlobToken:
 			bufBlob, err = parseBlob(&tg)
@@ -479,7 +482,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.blob = append(parts.blob, bufBlob)
+			parts.blob.add(bufBlob)
 			log.Info().Msg("module blob successfully parsed")
 		case beginCharacteristicToken:
 			bufCharacteristic, err = parseCharacteristic(&tg)
@@ -488,7 +491,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.characteristic = append(parts.characteristic, bufCharacteristic)
+			parts.characteristic.add(bufCharacteristic)
 			log.Info().Msg("module characteristic successfully parsed")
 		case beginCompuMethodToken:
 			bufCompuMethod, err = parseCompuMethod(&tg)
@@ -497,7 +500,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.compuMethod = append(parts.compuMethod, bufCompuMethod)
+			parts.compuMethod.add(bufCompuMethod)
 			log.Info().Msg("module compuMethod successfully parsed")
 		case beginCompuTabToken:
 			bufCompuTab, err = parseCompuTab(&tg)
@@ -506,7 +509,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.compuTab = append(parts.compuTab, bufCompuTab)
+			parts.compuTab.add(bufCompuTab)
 			log.Info().Msg("module compuTab successfully parsed")
 		case beginCompuVtabToken:
 			bufCompuVtab, err = parseCompuVtab(&tg)
@@ -515,7 +518,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.compuVtab = append(parts.compuVtab, bufCompuVtab)
+			parts.compuVtab.add(bufCompuVtab)
 			log.Info().Msg("module compuVtab successfully parsed")
 		case beginCompuVtabRangeToken:
 			bufCompuVtabRange, err = parseCompuVtabRange(&tg)
@@ -524,7 +527,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.compuVtabRange = append(parts.compuVtabRange, bufCompuVtabRange)
+			parts.compuVtabRange.add(bufCompuVtabRange)
 			log.Info().Msg("module compuVtabRange successfully parsed")
 		case beginFrameToken:
 			var bufFrame frame
@@ -543,7 +546,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.function = append(parts.function, bufFunction)
+			parts.function.add(bufFunction)
 			log.Info().Msg("module function successfully parsed")
 		case beginGroupToken:
 			bufGroup, err = parseGroup(&tg)
@@ -552,7 +555,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.group = append(parts.group, bufGroup)
+			parts.group.add(bufGroup)
 			log.Info().Msg("module group successfully parsed")
 		case beginIfDataToken:
 			bufIfData, err = parseIfData(&tg)
@@ -561,7 +564,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.ifData = append(parts.ifData, bufIfData)
+			parts.ifData.add(bufIfData)
 			log.Info().Msg("module ifData successfully parsed")
 		case beginInstanceToken:
 			bufInstance, err = parseInstance(&tg)
@@ -570,7 +573,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.instance = append(parts.instance, bufInstance)
+			parts.instance.add(bufInstance)
 			log.Info().Msg("module instance successfully parsed")
 		case beginMeasurementToken:
 			bufMeasurement, err = parseMeasurement(&tg)
@@ -579,7 +582,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.measurement = append(parts.measurement, bufMeasurement)
+			parts.measurement.add(bufMeasurement)
 			log.Info().Msg("module measurement successfully parsed")
 		case beginModCommonToken:
 			var bufModCommon modCommon
@@ -608,7 +611,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.recordLayout = append(parts.recordLayout, bufRecordLayout)
+			parts.recordLayout.add(bufRecordLayout)
 			log.Info().Msg("module recordLayout successfully parsed")
 		case beginTransformerToken:
 			bufTransformer, err = parseTransformer(&tg)
@@ -617,7 +620,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.transformer = append(parts.transformer, bufTransformer)
+			parts.transformer.add(bufTransformer)
 			log.Info().Msg("module transformer successfully parsed")
 		case beginTypeDefAxisToken:
 			bufTypeDefAxis, err = parseTypeDefAxis(&tg)
@@ -626,7 +629,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.typeDefAxis = append(parts.typeDefAxis, bufTypeDefAxis)
+			parts.typeDefAxis.add(bufTypeDefAxis)
 			log.Info().Msg("module typeDefAxis successfully parsed")
 		case beginTypeDefBlobToken:
 			bufTypeDefBlob, err = parseTypeDefBlob(&tg)
@@ -635,7 +638,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.typeDefBlob = append(parts.typeDefBlob, bufTypeDefBlob)
+			parts.typeDefBlob.add(bufTypeDefBlob)
 			log.Info().Msg("module typeDefBlob successfully parsed")
 		case beginTypeDefCharacteristicToken:
 			bufTypeDefCharacteristic, err = parseTypeDefCharacteristic(&tg)
@@ -644,7 +647,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.typeDefCharacteristic = append(parts.typeDefCharacteristic, bufTypeDefCharacteristic)
+			parts.typeDefCharacteristic.add(bufTypeDefCharacteristic)
 			log.Info().Msg("module typeDefCharacteristic successfully parsed")
 		case beginTypeDefMeasurementToken:
 			bufTypeDefMeasurement, err = parseTypeDefMeasurement(&tg)
@@ -653,7 +656,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.typeDefMeasurement = append(parts.typeDefMeasurement, bufTypeDefMeasurement)
+			parts.typeDefMeasurement.add(bufTypeDefMeasurement)
 			log.Info().Msg("module typeDefMeasurement successfully parsed")
 		case beginTypeDefStructureToken:
 			bufTypeDefStructure, err = parseTypeDefStructure(&tg)
@@ -662,7 +665,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.typeDefStructure = append(parts.typeDefStructure, bufTypeDefStructure)
+			parts.typeDefStructure.add(bufTypeDefStructure)
 			log.Info().Msg("module typeDefStructure successfully parsed")
 		case beginUnitToken:
 			bufUnit, err = parseUnit(&tg)
@@ -671,7 +674,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.unit = append(parts.unit, bufUnit)
+			parts.unit.add(bufUnit)
 			log.Info().Msg("module unit successfully parsed")
 		case beginUserRightsToken:
 			bufUserRights, err = parseUserRights(&tg)
@@ -680,7 +683,7 @@ forLoop:
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
-			parts.userRights = append(parts.userRights, bufUserRights)
+			parts.userRights.add(bufUserRights)
 			log.Info().Msg("module userRights successfully parsed")
 		case beginVariantCodingToken:
 			var bufVariantCoding variantCoding
@@ -708,151 +711,334 @@ forLoop:
 	}
 }
 
-// moduleParts collects the objects one parser goroutine found in its token range.
+// parseBatchSize is the number of objects a parser goroutine sends at once.
+// Sending batches instead of single objects divides the channel operations
+// (and their lock contention on many cores) by this factor, while the
+// collectors still fill the maps concurrently with parsing.
+const parseBatchSize = 256
+
+// batcher buffers objects of one type and sends them in batches. Emptied
+// batches come back from the collector through free and are reused, so the
+// large batch buffers are not allocated (and zeroed) again and again.
+type batcher[T any] struct {
+	buf  []T
+	ch   chan []T
+	free chan []T
+}
+
+func (b *batcher[T]) add(x T) {
+	if b.buf == nil {
+		select {
+		case b.buf = <-b.free:
+		default:
+			b.buf = make([]T, 0, parseBatchSize)
+		}
+	}
+	b.buf = append(b.buf, x)
+	if len(b.buf) == parseBatchSize {
+		b.ch <- b.buf
+		b.buf = nil
+	}
+}
+
+func (b *batcher[T]) flush() {
+	if len(b.buf) > 0 {
+		b.ch <- b.buf
+		b.buf = nil
+	}
+}
+
+// collect inserts all batches of one object type into its module map.
+func collect[T any](wg *sync.WaitGroup, ch chan []T, free chan []T, dst map[string]T, key func(*T) string) {
+	defer wg.Done()
+	var zero T
+	for batch := range ch {
+		for i := range batch {
+			dst[key(&batch[i])] = batch[i]
+			batch[i] = zero // drop references so the reused buffer does not keep objects alive
+		}
+		select {
+		case free <- batch[:0]:
+		default:
+		}
+	}
+}
+
+// moduleParts is the output of one parser goroutine: batchers for the object
+// types stored in maps, slices for the per-module singletons and errors.
 type moduleParts struct {
+	axisPts               batcher[axisPts]
+	blob                  batcher[blob]
+	characteristic        batcher[Characteristic]
+	compuMethod           batcher[CompuMethod]
+	compuTab              batcher[CompuTab]
+	compuVtab             batcher[CompuVTab]
+	compuVtabRange        batcher[CompuVTabRange]
+	function              batcher[function]
+	group                 batcher[group]
+	ifData                batcher[IfData]
+	measurement           batcher[measurement]
+	recordLayout          batcher[RecordLayout]
+	instance              batcher[instance]
+	transformer           batcher[transformer]
+	typeDefAxis           batcher[typeDefAxis]
+	typeDefBlob           batcher[typeDefBlob]
+	typeDefCharacteristic batcher[typeDefCharacteristic]
+	typeDefMeasurement    batcher[typeDefMeasurement]
+	typeDefStructure      batcher[typeDefStructure]
+	unit                  batcher[unit]
+	userRights            batcher[userRights]
 	a2ml                  []a2ml
-	axisPts               []axisPts
-	blob                  []blob
-	characteristic        []Characteristic
-	compuMethod           []CompuMethod
-	compuTab              []CompuTab
-	compuVtab             []CompuVTab
-	compuVtabRange        []CompuVTabRange
 	frame                 []frame
-	function              []function
-	group                 []group
-	ifData                []IfData
-	measurement           []measurement
 	modCommon             []modCommon
 	modPar                []modPar
-	recordLayout          []RecordLayout
-	instance              []instance
-	transformer           []transformer
-	typeDefAxis           []typeDefAxis
-	typeDefBlob           []typeDefBlob
-	typeDefCharacteristic []typeDefCharacteristic
-	typeDefMeasurement    []typeDefMeasurement
-	typeDefStructure      []typeDefStructure
-	unit                  []unit
-	userRights            []userRights
 	variantCoding         []variantCoding
 	errors                []error
 }
 
-// mergeModuleParts moves the objects of all parser goroutines into the module maps.
-// Every map is filled by exactly one goroutine, so no locking is needed; objects of
-// later token ranges win for duplicate names, as they appear later in the file.
+func (p *moduleParts) flush() {
+	p.axisPts.flush()
+	p.blob.flush()
+	p.characteristic.flush()
+	p.compuMethod.flush()
+	p.compuTab.flush()
+	p.compuVtab.flush()
+	p.compuVtabRange.flush()
+	p.function.flush()
+	p.group.flush()
+	p.ifData.flush()
+	p.measurement.flush()
+	p.recordLayout.flush()
+	p.instance.flush()
+	p.transformer.flush()
+	p.typeDefAxis.flush()
+	p.typeDefBlob.flush()
+	p.typeDefCharacteristic.flush()
+	p.typeDefMeasurement.flush()
+	p.typeDefStructure.flush()
+	p.unit.flush()
+	p.userRights.flush()
+}
+
+// collectors owns one channel and one collector goroutine per object type.
+type collectors struct {
+	axisPts                   chan []axisPts
+	axisPtsFree               chan []axisPts
+	blob                      chan []blob
+	blobFree                  chan []blob
+	characteristic            chan []Characteristic
+	characteristicFree        chan []Characteristic
+	compuMethod               chan []CompuMethod
+	compuMethodFree           chan []CompuMethod
+	compuTab                  chan []CompuTab
+	compuTabFree              chan []CompuTab
+	compuVtab                 chan []CompuVTab
+	compuVtabFree             chan []CompuVTab
+	compuVtabRange            chan []CompuVTabRange
+	compuVtabRangeFree        chan []CompuVTabRange
+	function                  chan []function
+	functionFree              chan []function
+	group                     chan []group
+	groupFree                 chan []group
+	ifData                    chan []IfData
+	ifDataFree                chan []IfData
+	measurement               chan []measurement
+	measurementFree           chan []measurement
+	recordLayout              chan []RecordLayout
+	recordLayoutFree          chan []RecordLayout
+	instance                  chan []instance
+	instanceFree              chan []instance
+	transformer               chan []transformer
+	transformerFree           chan []transformer
+	typeDefAxis               chan []typeDefAxis
+	typeDefAxisFree           chan []typeDefAxis
+	typeDefBlob               chan []typeDefBlob
+	typeDefBlobFree           chan []typeDefBlob
+	typeDefCharacteristic     chan []typeDefCharacteristic
+	typeDefCharacteristicFree chan []typeDefCharacteristic
+	typeDefMeasurement        chan []typeDefMeasurement
+	typeDefMeasurementFree    chan []typeDefMeasurement
+	typeDefStructure          chan []typeDefStructure
+	typeDefStructureFree      chan []typeDefStructure
+	unit                      chan []unit
+	unitFree                  chan []unit
+	userRights                chan []userRights
+	userRightsFree            chan []userRights
+	wg                        sync.WaitGroup
+}
+
+func startCollectors(myModule *Module, parts []moduleParts) *collectors {
+	c := &collectors{}
+	buf := 2 * len(parts)
+	c.axisPts = make(chan []axisPts, buf)
+	c.axisPtsFree = make(chan []axisPts, buf)
+	c.blob = make(chan []blob, buf)
+	c.blobFree = make(chan []blob, buf)
+	c.characteristic = make(chan []Characteristic, buf)
+	c.characteristicFree = make(chan []Characteristic, buf)
+	c.compuMethod = make(chan []CompuMethod, buf)
+	c.compuMethodFree = make(chan []CompuMethod, buf)
+	c.compuTab = make(chan []CompuTab, buf)
+	c.compuTabFree = make(chan []CompuTab, buf)
+	c.compuVtab = make(chan []CompuVTab, buf)
+	c.compuVtabFree = make(chan []CompuVTab, buf)
+	c.compuVtabRange = make(chan []CompuVTabRange, buf)
+	c.compuVtabRangeFree = make(chan []CompuVTabRange, buf)
+	c.function = make(chan []function, buf)
+	c.functionFree = make(chan []function, buf)
+	c.group = make(chan []group, buf)
+	c.groupFree = make(chan []group, buf)
+	c.ifData = make(chan []IfData, buf)
+	c.ifDataFree = make(chan []IfData, buf)
+	c.measurement = make(chan []measurement, buf)
+	c.measurementFree = make(chan []measurement, buf)
+	c.recordLayout = make(chan []RecordLayout, buf)
+	c.recordLayoutFree = make(chan []RecordLayout, buf)
+	c.instance = make(chan []instance, buf)
+	c.instanceFree = make(chan []instance, buf)
+	c.transformer = make(chan []transformer, buf)
+	c.transformerFree = make(chan []transformer, buf)
+	c.typeDefAxis = make(chan []typeDefAxis, buf)
+	c.typeDefAxisFree = make(chan []typeDefAxis, buf)
+	c.typeDefBlob = make(chan []typeDefBlob, buf)
+	c.typeDefBlobFree = make(chan []typeDefBlob, buf)
+	c.typeDefCharacteristic = make(chan []typeDefCharacteristic, buf)
+	c.typeDefCharacteristicFree = make(chan []typeDefCharacteristic, buf)
+	c.typeDefMeasurement = make(chan []typeDefMeasurement, buf)
+	c.typeDefMeasurementFree = make(chan []typeDefMeasurement, buf)
+	c.typeDefStructure = make(chan []typeDefStructure, buf)
+	c.typeDefStructureFree = make(chan []typeDefStructure, buf)
+	c.unit = make(chan []unit, buf)
+	c.unitFree = make(chan []unit, buf)
+	c.userRights = make(chan []userRights, buf)
+	c.userRightsFree = make(chan []userRights, buf)
+	for i := range parts {
+		parts[i].axisPts.ch = c.axisPts
+		parts[i].axisPts.free = c.axisPtsFree
+		parts[i].blob.ch = c.blob
+		parts[i].blob.free = c.blobFree
+		parts[i].characteristic.ch = c.characteristic
+		parts[i].characteristic.free = c.characteristicFree
+		parts[i].compuMethod.ch = c.compuMethod
+		parts[i].compuMethod.free = c.compuMethodFree
+		parts[i].compuTab.ch = c.compuTab
+		parts[i].compuTab.free = c.compuTabFree
+		parts[i].compuVtab.ch = c.compuVtab
+		parts[i].compuVtab.free = c.compuVtabFree
+		parts[i].compuVtabRange.ch = c.compuVtabRange
+		parts[i].compuVtabRange.free = c.compuVtabRangeFree
+		parts[i].function.ch = c.function
+		parts[i].function.free = c.functionFree
+		parts[i].group.ch = c.group
+		parts[i].group.free = c.groupFree
+		parts[i].ifData.ch = c.ifData
+		parts[i].ifData.free = c.ifDataFree
+		parts[i].measurement.ch = c.measurement
+		parts[i].measurement.free = c.measurementFree
+		parts[i].recordLayout.ch = c.recordLayout
+		parts[i].recordLayout.free = c.recordLayoutFree
+		parts[i].instance.ch = c.instance
+		parts[i].instance.free = c.instanceFree
+		parts[i].transformer.ch = c.transformer
+		parts[i].transformer.free = c.transformerFree
+		parts[i].typeDefAxis.ch = c.typeDefAxis
+		parts[i].typeDefAxis.free = c.typeDefAxisFree
+		parts[i].typeDefBlob.ch = c.typeDefBlob
+		parts[i].typeDefBlob.free = c.typeDefBlobFree
+		parts[i].typeDefCharacteristic.ch = c.typeDefCharacteristic
+		parts[i].typeDefCharacteristic.free = c.typeDefCharacteristicFree
+		parts[i].typeDefMeasurement.ch = c.typeDefMeasurement
+		parts[i].typeDefMeasurement.free = c.typeDefMeasurementFree
+		parts[i].typeDefStructure.ch = c.typeDefStructure
+		parts[i].typeDefStructure.free = c.typeDefStructureFree
+		parts[i].unit.ch = c.unit
+		parts[i].unit.free = c.unitFree
+		parts[i].userRights.ch = c.userRights
+		parts[i].userRights.free = c.userRightsFree
+	}
+	c.wg.Add(1)
+	go collect(&c.wg, c.axisPts, c.axisPtsFree, myModule.AxisPts, func(x *axisPts) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.blob, c.blobFree, myModule.blobs, func(x *blob) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.characteristic, c.characteristicFree, myModule.Characteristics, func(x *Characteristic) string { return x.Name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.compuMethod, c.compuMethodFree, myModule.CompuMethods, func(x *CompuMethod) string { return x.Name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.compuTab, c.compuTabFree, myModule.CompuTabs, func(x *CompuTab) string { return x.Name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.compuVtab, c.compuVtabFree, myModule.CompuVTabs, func(x *CompuVTab) string { return x.Name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.compuVtabRange, c.compuVtabRangeFree, myModule.CompuVTabRanges, func(x *CompuVTabRange) string { return x.Name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.function, c.functionFree, myModule.Functions, func(x *function) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.group, c.groupFree, myModule.Groups, func(x *group) string { return x.groupName })
+	c.wg.Add(1)
+	go collect(&c.wg, c.ifData, c.ifDataFree, myModule.ifData, func(x *IfData) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.measurement, c.measurementFree, myModule.Measurements, func(x *measurement) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.recordLayout, c.recordLayoutFree, myModule.RecordLayouts, func(x *RecordLayout) string { return x.Name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.instance, c.instanceFree, myModule.instances, func(x *instance) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.transformer, c.transformerFree, myModule.transformers, func(x *transformer) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.typeDefAxis, c.typeDefAxisFree, myModule.typeDefAxis, func(x *typeDefAxis) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.typeDefBlob, c.typeDefBlobFree, myModule.typeDefBlobs, func(x *typeDefBlob) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.typeDefCharacteristic, c.typeDefCharacteristicFree, myModule.typeDefCharacteristics, func(x *typeDefCharacteristic) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.typeDefMeasurement, c.typeDefMeasurementFree, myModule.typeDefMeasurements, func(x *typeDefMeasurement) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.typeDefStructure, c.typeDefStructureFree, myModule.typeDefStructures, func(x *typeDefStructure) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.unit, c.unitFree, myModule.Units, func(x *unit) string { return x.name })
+	c.wg.Add(1)
+	go collect(&c.wg, c.userRights, c.userRightsFree, myModule.userRights, func(x *userRights) string { return x.userLevelId })
+	return c
+}
+
+// finish closes the channels after all parsers are done and waits for the collectors.
+func (c *collectors) finish() {
+	close(c.axisPts)
+	close(c.blob)
+	close(c.characteristic)
+	close(c.compuMethod)
+	close(c.compuTab)
+	close(c.compuVtab)
+	close(c.compuVtabRange)
+	close(c.function)
+	close(c.group)
+	close(c.ifData)
+	close(c.measurement)
+	close(c.recordLayout)
+	close(c.instance)
+	close(c.transformer)
+	close(c.typeDefAxis)
+	close(c.typeDefBlob)
+	close(c.typeDefCharacteristic)
+	close(c.typeDefMeasurement)
+	close(c.typeDefStructure)
+	close(c.unit)
+	close(c.userRights)
+	c.wg.Wait()
+}
+
+// mergeModuleParts takes over the per-module singletons and the errors.
 func mergeModuleParts(myModule *Module, parts []moduleParts) {
-	var wg sync.WaitGroup
 	for i := range parts {
 		if n := len(parts[i].a2ml); n > 0 {
 			myModule.a2ml = parts[i].a2ml[n-1]
 		}
 	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].axisPts {
-				myModule.AxisPts[parts[i].axisPts[j].name] = parts[i].axisPts[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].blob {
-				myModule.blobs[parts[i].blob[j].name] = parts[i].blob[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].characteristic {
-				myModule.Characteristics[parts[i].characteristic[j].Name] = parts[i].characteristic[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].compuMethod {
-				myModule.CompuMethods[parts[i].compuMethod[j].Name] = parts[i].compuMethod[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].compuTab {
-				myModule.CompuTabs[parts[i].compuTab[j].Name] = parts[i].compuTab[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].compuVtab {
-				myModule.CompuVTabs[parts[i].compuVtab[j].Name] = parts[i].compuVtab[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].compuVtabRange {
-				myModule.CompuVTabRanges[parts[i].compuVtabRange[j].Name] = parts[i].compuVtabRange[j]
-			}
-		}
-	}()
 	for i := range parts {
 		if n := len(parts[i].frame); n > 0 {
 			myModule.frame = parts[i].frame[n-1]
 		}
 	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].function {
-				myModule.Functions[parts[i].function[j].name] = parts[i].function[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].group {
-				myModule.Groups[parts[i].group[j].groupName] = parts[i].group[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].ifData {
-				myModule.ifData[parts[i].ifData[j].name] = parts[i].ifData[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].measurement {
-				myModule.Measurements[parts[i].measurement[j].name] = parts[i].measurement[j]
-			}
-		}
-	}()
 	for i := range parts {
 		if n := len(parts[i].modCommon); n > 0 {
 			myModule.ModCommon = parts[i].modCommon[n-1]
@@ -863,102 +1049,11 @@ func mergeModuleParts(myModule *Module, parts []moduleParts) {
 			myModule.ModPar = parts[i].modPar[n-1]
 		}
 	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].recordLayout {
-				myModule.RecordLayouts[parts[i].recordLayout[j].Name] = parts[i].recordLayout[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].instance {
-				myModule.instances[parts[i].instance[j].name] = parts[i].instance[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].transformer {
-				myModule.transformers[parts[i].transformer[j].name] = parts[i].transformer[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].typeDefAxis {
-				myModule.typeDefAxis[parts[i].typeDefAxis[j].name] = parts[i].typeDefAxis[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].typeDefBlob {
-				myModule.typeDefBlobs[parts[i].typeDefBlob[j].name] = parts[i].typeDefBlob[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].typeDefCharacteristic {
-				myModule.typeDefCharacteristics[parts[i].typeDefCharacteristic[j].name] = parts[i].typeDefCharacteristic[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].typeDefMeasurement {
-				myModule.typeDefMeasurements[parts[i].typeDefMeasurement[j].name] = parts[i].typeDefMeasurement[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].typeDefStructure {
-				myModule.typeDefStructures[parts[i].typeDefStructure[j].name] = parts[i].typeDefStructure[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].unit {
-				myModule.Units[parts[i].unit[j].name] = parts[i].unit[j]
-			}
-		}
-	}()
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := range parts {
-			for j := range parts[i].userRights {
-				myModule.userRights[parts[i].userRights[j].userLevelId] = parts[i].userRights[j]
-			}
-		}
-	}()
 	for i := range parts {
 		if n := len(parts[i].variantCoding); n > 0 {
 			myModule.variantCoding = parts[i].variantCoding[n-1]
 		}
 	}
-	wg.Wait()
 	for i := range parts {
 		myModule.errors = append(myModule.errors, parts[i].errors...)
 	}
