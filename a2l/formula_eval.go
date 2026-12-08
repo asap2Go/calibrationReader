@@ -22,27 +22,97 @@ type FormulaEnv struct {
 }
 
 // EvalFormula evaluates an ASAM formula string such as "3*X1/100 + 22.7".
+// Formulas that are evaluated repeatedly should be compiled once with
+// CompileFormula instead.
 func EvalFormula(formula string, env *FormulaEnv) (float64, error) {
 	if env == nil {
 		env = &FormulaEnv{}
 	}
-	if env.depth > 16 {
-		return 0, errors.New("formula: system constant recursion too deep")
+	f, err := compileFormula(formula, env.SystemConstants, env.depth)
+	if err != nil {
+		return 0, err
+	}
+	return f.Eval(env)
+}
+
+// CompiledFormula is a compiled ASAM formula. It is immutable and may be
+// evaluated concurrently.
+type CompiledFormula struct {
+	src  string
+	root fexpr
+}
+
+// fctx is the evaluation context: either an environment or, on the fast
+// path, the single input value X / X1 of a conversion formula.
+type fctx struct {
+	env *FormulaEnv
+	x   float64
+}
+
+type fexpr func(c *fctx) (float64, error)
+
+// CompileFormula parses formula once. References to SYSTEM_CONSTANTs (sysc)
+// are resolved now; references to inputs (X, X1, X2, ...) at evaluation.
+func CompileFormula(formula string, systemConstants map[string]SystemConstant) (*CompiledFormula, error) {
+	return compileFormula(formula, systemConstants, 0)
+}
+
+func compileFormula(formula string, sysc map[string]SystemConstant, depth int) (*CompiledFormula, error) {
+	if depth > 16 {
+		return nil, errors.New("formula: system constant recursion too deep")
 	}
 	formula = strings.TrimSpace(formula)
 	if len(formula) >= 2 && formula[0] == '"' && formula[len(formula)-1] == '"' {
 		formula = formula[1 : len(formula)-1]
 	}
-	p := &formulaParser{src: formula, env: env}
+	p := &formulaParser{src: formula, sysc: sysc, depth: depth}
 	p.next()
-	v, err := p.parseLogOr()
+	root, err := p.parseLogOr()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if p.tok.kind != tkEOF {
-		return 0, fmt.Errorf("formula %q: unexpected %q at position %d", formula, p.tok.text, p.tok.pos)
+		return nil, fmt.Errorf("formula %q: unexpected %q at position %d", formula, p.tok.text, p.tok.pos)
 	}
-	return v, nil
+	return &CompiledFormula{src: formula, root: root}, nil
+}
+
+// String returns the formula text.
+func (f *CompiledFormula) String() string {
+	return f.src
+}
+
+// Eval evaluates the formula with the inputs of env.
+func (f *CompiledFormula) Eval(env *FormulaEnv) (float64, error) {
+	if env == nil {
+		env = &FormulaEnv{}
+	}
+	return f.root(&fctx{env: env})
+}
+
+// EvalX evaluates a conversion formula for the single input X (= X1)
+// without building an environment.
+func (f *CompiledFormula) EvalX(x float64) (float64, error) {
+	return f.root(&fctx{x: x})
+}
+
+func constExpr(v float64) fexpr {
+	return func(*fctx) (float64, error) { return v, nil }
+}
+
+// binaryExpr combines two sub-expressions; errors of the left side win.
+func binaryExpr(l, r fexpr, op func(a, b float64) float64) fexpr {
+	return func(c *fctx) (float64, error) {
+		a, err := l(c)
+		if err != nil {
+			return 0, err
+		}
+		b, err := r(c)
+		if err != nil {
+			return 0, err
+		}
+		return op(a, b), nil
+	}
 }
 
 type tokKind int
@@ -62,10 +132,11 @@ type ftoken struct {
 }
 
 type formulaParser struct {
-	src string
-	i   int
-	tok ftoken
-	env *FormulaEnv
+	src   string
+	i     int
+	tok   ftoken
+	sysc  map[string]SystemConstant
+	depth int
 }
 
 var twoCharOps = []string{"<<", ">>", "&&", "||", "<=", ">=", "==", "!="}
@@ -146,151 +217,175 @@ func b2f(b bool) float64 {
 	return 0
 }
 
-func (p *formulaParser) parseLogOr() (float64, error) {
+func (p *formulaParser) parseLogOr() (fexpr, error) {
 	l, err := p.parseLogAnd()
 	for err == nil && p.isOp("||") {
 		p.next()
-		var r float64
-		r, err = p.parseLogAnd()
-		l = b2f(l != 0 || r != 0)
+		var r fexpr
+		if r, err = p.parseLogAnd(); err == nil {
+			l = binaryExpr(l, r, func(a, b float64) float64 { return b2f(a != 0 || b != 0) })
+		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseLogAnd() (float64, error) {
+func (p *formulaParser) parseLogAnd() (fexpr, error) {
 	l, err := p.parseBitOr()
 	for err == nil && p.isOp("&&") {
 		p.next()
-		var r float64
-		r, err = p.parseBitOr()
-		l = b2f(l != 0 && r != 0)
+		var r fexpr
+		if r, err = p.parseBitOr(); err == nil {
+			l = binaryExpr(l, r, func(a, b float64) float64 { return b2f(a != 0 && b != 0) })
+		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseBitOr() (float64, error) {
+func (p *formulaParser) parseBitOr() (fexpr, error) {
 	l, err := p.parseBitXor()
 	for err == nil && p.isOp("|") {
 		p.next()
-		var r float64
-		r, err = p.parseBitXor()
-		l = float64(int64(l) | int64(r))
+		var r fexpr
+		if r, err = p.parseBitXor(); err == nil {
+			l = binaryExpr(l, r, func(a, b float64) float64 { return float64(int64(a) | int64(b)) })
+		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseBitXor() (float64, error) {
+func (p *formulaParser) parseBitXor() (fexpr, error) {
 	l, err := p.parseBitAnd()
 	for err == nil && p.isOp("^") {
 		p.next()
-		var r float64
-		r, err = p.parseBitAnd()
-		l = float64(int64(l) ^ int64(r))
+		var r fexpr
+		if r, err = p.parseBitAnd(); err == nil {
+			l = binaryExpr(l, r, func(a, b float64) float64 { return float64(int64(a) ^ int64(b)) })
+		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseBitAnd() (float64, error) {
+func (p *formulaParser) parseBitAnd() (fexpr, error) {
 	l, err := p.parseCompare()
 	for err == nil && p.isOp("&") {
 		p.next()
-		var r float64
-		r, err = p.parseCompare()
-		l = float64(int64(l) & int64(r))
+		var r fexpr
+		if r, err = p.parseCompare(); err == nil {
+			l = binaryExpr(l, r, func(a, b float64) float64 { return float64(int64(a) & int64(b)) })
+		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseCompare() (float64, error) {
+func (p *formulaParser) parseCompare() (fexpr, error) {
 	l, err := p.parseShift()
 	for err == nil && p.isOp("<", ">", "<=", ">=", "==", "!=") {
 		op := p.tok.text
 		p.next()
-		var r float64
-		r, err = p.parseShift()
+		var r fexpr
+		if r, err = p.parseShift(); err != nil {
+			break
+		}
+		var f func(a, b float64) float64
 		switch op {
 		case "<":
-			l = b2f(l < r)
+			f = func(a, b float64) float64 { return b2f(a < b) }
 		case ">":
-			l = b2f(l > r)
+			f = func(a, b float64) float64 { return b2f(a > b) }
 		case "<=":
-			l = b2f(l <= r)
+			f = func(a, b float64) float64 { return b2f(a <= b) }
 		case ">=":
-			l = b2f(l >= r)
+			f = func(a, b float64) float64 { return b2f(a >= b) }
 		case "==":
-			l = b2f(l == r)
-		case "!=":
-			l = b2f(l != r)
+			f = func(a, b float64) float64 { return b2f(a == b) }
+		default:
+			f = func(a, b float64) float64 { return b2f(a != b) }
 		}
+		l = binaryExpr(l, r, f)
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseShift() (float64, error) {
+func (p *formulaParser) parseShift() (fexpr, error) {
 	l, err := p.parseAdd()
 	for err == nil && p.isOp("<<", ">>") {
 		op := p.tok.text
 		p.next()
-		var r float64
-		r, err = p.parseAdd()
+		var r fexpr
+		if r, err = p.parseAdd(); err != nil {
+			break
+		}
 		if op == "<<" {
-			l = float64(int64(l) << uint64(r))
+			l = binaryExpr(l, r, func(a, b float64) float64 { return float64(int64(a) << uint64(b)) })
 		} else {
-			l = float64(int64(l) >> uint64(r))
+			l = binaryExpr(l, r, func(a, b float64) float64 { return float64(int64(a) >> uint64(b)) })
 		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseAdd() (float64, error) {
+func (p *formulaParser) parseAdd() (fexpr, error) {
 	l, err := p.parseMul()
 	for err == nil && p.isOp("+", "-") {
 		op := p.tok.text
 		p.next()
-		var r float64
-		r, err = p.parseMul()
+		var r fexpr
+		if r, err = p.parseMul(); err != nil {
+			break
+		}
 		if op == "+" {
-			l += r
+			l = binaryExpr(l, r, func(a, b float64) float64 { return a + b })
 		} else {
-			l -= r
+			l = binaryExpr(l, r, func(a, b float64) float64 { return a - b })
 		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseMul() (float64, error) {
+func (p *formulaParser) parseMul() (fexpr, error) {
 	l, err := p.parseUnary()
 	for err == nil && p.isOp("*", "/", "%") {
 		op := p.tok.text
 		p.next()
-		var r float64
-		r, err = p.parseUnary()
+		var r fexpr
+		if r, err = p.parseUnary(); err != nil {
+			break
+		}
 		switch op {
 		case "*":
-			l *= r
+			l = binaryExpr(l, r, func(a, b float64) float64 { return a * b })
 		case "/":
-			l /= r
-		case "%":
-			l = math.Mod(l, r)
+			l = binaryExpr(l, r, func(a, b float64) float64 { return a / b })
+		default:
+			l = binaryExpr(l, r, math.Mod)
 		}
 	}
 	return l, err
 }
 
-func (p *formulaParser) parseUnary() (float64, error) {
+func (p *formulaParser) parseUnary() (fexpr, error) {
 	if p.isOp("-", "+", "!", "~") {
 		op := p.tok.text
 		p.next()
 		v, err := p.parseUnary()
+		if err != nil {
+			return nil, err
+		}
+		var f func(float64) float64
 		switch op {
 		case "-":
-			return -v, err
+			f = func(a float64) float64 { return -a }
 		case "!":
-			return b2f(v == 0), err
+			f = func(a float64) float64 { return b2f(a == 0) }
 		case "~":
-			return float64(^int64(v)), err
+			f = func(a float64) float64 { return float64(^int64(a)) }
+		default:
+			return v, nil
 		}
-		return v, err
+		return func(c *fctx) (float64, error) {
+			a, err := v(c)
+			return f(a), err
+		}, nil
 	}
 	return p.parsePrimary()
 }
@@ -303,46 +398,73 @@ func (p *formulaParser) expect(op string) error {
 	return nil
 }
 
-func (p *formulaParser) lookupVar(name string) ([]float64, bool) {
-	if v, ok := p.env.Vars[name]; ok {
+func lookupVar(env *FormulaEnv, name string) ([]float64, bool) {
+	if v, ok := env.Vars[name]; ok {
 		return v, true
 	}
 	if name == "X" {
-		v, ok := p.env.Vars["X1"]
+		v, ok := env.Vars["X1"]
 		return v, ok
 	}
 	if name == "X1" {
-		v, ok := p.env.Vars["X"]
+		v, ok := env.Vars["X"]
 		return v, ok
 	}
 	return nil, false
 }
 
-func (p *formulaParser) element(v []float64) float64 {
+// variable returns the values of a reference; on the fast path only X and X1 exist.
+func variable(c *fctx, name, src string) ([]float64, error) {
+	if c.env == nil {
+		if name == "X" || name == "X1" {
+			return []float64{c.x}, nil
+		}
+	} else if v, ok := lookupVar(c.env, name); ok {
+		return v, nil
+	}
+	return nil, fmt.Errorf("formula %q: unknown reference %q", src, name)
+}
+
+func element(env *FormulaEnv, v []float64) float64 {
 	if len(v) == 0 {
 		return math.NaN()
 	}
-	if len(v) == 1 || p.env.Index >= len(v) {
+	if len(v) == 1 || env == nil || env.Index >= len(v) {
 		return v[0]
 	}
-	return v[p.env.Index]
+	return v[env.Index]
 }
 
-func (p *formulaParser) parsePrimary() (float64, error) {
+func (p *formulaParser) parsePrimary() (fexpr, error) {
 	switch p.tok.kind {
 	case tkNum:
 		v := p.tok.num
 		p.next()
-		return v, nil
+		return constExpr(v), nil
 	case tkIdent:
 		name := p.tok.text
 		p.next()
 		if !p.isOp("(") {
-			v, ok := p.lookupVar(name)
-			if !ok {
-				return 0, fmt.Errorf("formula %q: unknown reference %q", p.src, name)
+			src := p.src
+			if name == "X" || name == "X1" {
+				return func(c *fctx) (float64, error) {
+					if c.env == nil {
+						return c.x, nil
+					}
+					v, err := variable(c, name, src)
+					if err != nil {
+						return 0, err
+					}
+					return element(c.env, v), nil
+				}, nil
 			}
-			return p.element(v), nil
+			return func(c *fctx) (float64, error) {
+				v, err := variable(c, name, src)
+				if err != nil {
+					return 0, err
+				}
+				return element(c.env, v), nil
+			}, nil
 		}
 		return p.parseCall(strings.ToLower(name))
 	case tkOp:
@@ -350,72 +472,77 @@ func (p *formulaParser) parsePrimary() (float64, error) {
 			p.next()
 			v, err := p.parseLogOr()
 			if err != nil {
-				return 0, err
+				return nil, err
 			}
 			return v, p.expect(")")
 		}
 	}
-	return 0, fmt.Errorf("formula %q: unexpected %q at position %d", p.src, p.tok.text, p.tok.pos)
+	return nil, fmt.Errorf("formula %q: unexpected %q at position %d", p.src, p.tok.text, p.tok.pos)
 }
 
-func (p *formulaParser) parseCall(fn string) (float64, error) {
+func (p *formulaParser) parseCall(fn string) (fexpr, error) {
 	p.next() // consume '('
 	switch fn {
 	case "sysc":
 		// the argument is the raw identifier of a SYSTEM_CONSTANT
 		end := strings.IndexByte(p.src[p.tok.pos:], ')')
 		if end < 0 {
-			return 0, fmt.Errorf("formula %q: unterminated sysc()", p.src)
+			return nil, fmt.Errorf("formula %q: unterminated sysc()", p.src)
 		}
 		name := strings.TrimSpace(p.src[p.tok.pos : p.tok.pos+end])
 		p.i = p.tok.pos + end
 		p.next()
 		if err := p.expect(")"); err != nil {
-			return 0, err
+			return nil, err
 		}
-		sc, ok := p.env.SystemConstants[name]
+		sc, ok := p.sysc[name]
 		if !ok {
 			// the parser keeps the quotes of the SYSTEM_CONSTANT name
-			sc, ok = p.env.SystemConstants["\""+name+"\""]
+			sc, ok = p.sysc["\""+name+"\""]
 		}
 		if !ok {
-			return 0, fmt.Errorf("formula: unknown system constant %q", name)
+			return nil, fmt.Errorf("formula: unknown system constant %q", name)
 		}
 		val := strings.Trim(sc.Value, "\"")
 		if f, err := strconv.ParseFloat(val, 64); err == nil {
-			return f, nil
+			return constExpr(f), nil
 		}
-		sub := *p.env
-		sub.depth++
-		return EvalFormula(val, &sub)
+		sub, err := compileFormula(val, p.sysc, p.depth+1)
+		if err != nil {
+			return nil, err
+		}
+		return sub.root, nil
 	case "min", "max":
 		if p.tok.kind != tkIdent {
-			return 0, fmt.Errorf("formula %q: %s() expects a reference", p.src, fn)
+			return nil, fmt.Errorf("formula %q: %s() expects a reference", p.src, fn)
 		}
-		v, ok := p.lookupVar(p.tok.text)
-		if !ok || len(v) == 0 {
-			return 0, fmt.Errorf("formula %q: unknown reference %q", p.src, p.tok.text)
-		}
+		name, src, isMin := p.tok.text, p.src, fn == "min"
 		p.next()
 		if err := p.expect(")"); err != nil {
-			return 0, err
+			return nil, err
 		}
-		r := v[0]
-		for _, x := range v[1:] {
-			if fn == "min" {
-				r = math.Min(r, x)
-			} else {
-				r = math.Max(r, x)
+		return func(c *fctx) (float64, error) {
+			v, err := variable(c, name, src)
+			if err != nil || len(v) == 0 {
+				return 0, fmt.Errorf("formula %q: unknown reference %q", src, name)
 			}
-		}
-		return r, nil
+			r := v[0]
+			for _, x := range v[1:] {
+				if isMin {
+					r = math.Min(r, x)
+				} else {
+					r = math.Max(r, x)
+				}
+			}
+			return r, nil
+		}, nil
 	}
-	var args []float64
+	var args []fexpr
 	if !p.isOp(")") {
 		for {
 			v, err := p.parseLogOr()
 			if err != nil {
-				return 0, err
+				return nil, err
 			}
 			args = append(args, v)
 			if !p.isOp(",") {
@@ -425,13 +552,17 @@ func (p *formulaParser) parseCall(fn string) (float64, error) {
 		}
 	}
 	if err := p.expect(")"); err != nil {
-		return 0, err
+		return nil, err
 	}
-	one := func(f func(float64) float64) (float64, error) {
+	one := func(f func(float64) float64) (fexpr, error) {
 		if len(args) != 1 {
-			return 0, fmt.Errorf("formula %q: %s() expects 1 argument", p.src, fn)
+			return nil, fmt.Errorf("formula %q: %s() expects 1 argument", p.src, fn)
 		}
-		return f(args[0]), nil
+		a := args[0]
+		return func(c *fctx) (float64, error) {
+			v, err := a(c)
+			return f(v), err
+		}, nil
 	}
 	switch fn {
 	case "sin":
@@ -466,9 +597,9 @@ func (p *formulaParser) parseCall(fn string) (float64, error) {
 		return one(func(x float64) float64 { return x })
 	case "pow":
 		if len(args) != 2 {
-			return 0, fmt.Errorf("formula %q: pow() expects 2 arguments", p.src)
+			return nil, fmt.Errorf("formula %q: pow() expects 2 arguments", p.src)
 		}
-		return math.Pow(args[0], args[1]), nil
+		return binaryExpr(args[0], args[1], math.Pow), nil
 	}
-	return 0, fmt.Errorf("formula %q: unsupported function %s()", p.src, fn)
+	return nil, fmt.Errorf("formula %q: unsupported function %s()", p.src, fn)
 }

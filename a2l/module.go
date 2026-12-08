@@ -44,6 +44,10 @@ type Module struct {
 	variantCoding          variantCoding
 	// layouts caches prepared RECORD_LAYOUTs for value decoding (see prepareLayouts)
 	layouts map[string]*layoutInfo
+	// converters holds the resolved COMPU_METHODs (see prepareConversions)
+	converters map[string]*converter
+	// formulas holds the compiled VIRTUAL_CHARACTERISTIC formulas
+	formulas map[string]*compiledOrErr
 }
 
 func parseModule(tok *tokenGenerator) (Module, error) {

@@ -1,6 +1,7 @@
 package a2l
 
 import (
+	"bytes"
 	"testing"
 )
 
@@ -111,5 +112,48 @@ func TestKeywordEnumValues(t *testing.T) {
 	}
 	if in := m.instances["I"]; in.addressType != DIRECT {
 		t.Errorf("INSTANCE ADDRESS_TYPE: %v", in.addressType)
+	}
+}
+
+func TestFileEncoding(t *testing.T) {
+	latin1 := []byte("UNIT \"\xb0C\" \"\xe4\xf6\xfc\"")
+	if got := string(toUTF8(latin1)); got != "UNIT \"°C\" \"äöü\"" {
+		t.Errorf("latin-1: %q", got)
+	}
+	utf := []byte("UNIT \"°C\"")
+	if got := string(toUTF8(utf)); got != "UNIT \"°C\"" {
+		t.Errorf("utf-8: %q", got)
+	}
+	if got := string(toUTF8(append([]byte{0xEF, 0xBB, 0xBF}, utf...))); got != "UNIT \"°C\"" {
+		t.Errorf("utf-8 bom: %q", got)
+	}
+	u16 := []byte{0xFF, 0xFE, 'A', 0, 0xB0, 0}
+	if got := string(toUTF8(u16)); got != "A°" {
+		t.Errorf("utf-16le: %q", got)
+	}
+	u32 := []byte{0, 0, 0xFE, 0xFF, 0, 0, 0, 'A', 0, 0, 0, 0xB0}
+	if got := string(toUTF8(u32)); got != "A°" {
+		t.Errorf("utf-32be: %q", got)
+	}
+	// large input: parallel parts give the same result
+	big := bytes.Repeat([]byte("ab \xb0 cd\n"), 300000)
+	want := bytes.ReplaceAll(big, []byte{0xb0}, []byte("°"))
+	if got := toUTF8(append([]byte(nil), big...)); !bytes.Equal(got, want) {
+		t.Errorf("parallel latin-1 conversion differs")
+	}
+}
+
+func TestDecodeStringEncodings(t *testing.T) {
+	if s, _ := decodeString([]byte("ab\xb0\x00zz"), undefinedEncoding, MsbLast); s != "ab°" {
+		t.Errorf("8 bit: %q", s)
+	}
+	if s, _ := decodeString([]byte{'a', 0, 0xb0, 0, 0, 0, 'x', 0}, UTF16, MsbLast); s != "a°" {
+		t.Errorf("utf16 intel: %q", s)
+	}
+	if s, _ := decodeString([]byte{0, 0, 0, 'a', 0, 0, 0x20, 0xAC}, UTF32, MsbFirst); s != "a€" {
+		t.Errorf("utf32 motorola: %q", s)
+	}
+	if s, _ := decodeString([]byte("h\xc3\xa4\x00"), UTF8, MsbLast); s != "hä" {
+		t.Errorf("utf8: %q", s)
 	}
 }

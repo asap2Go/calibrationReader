@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // Memory gives read access to an ECU memory image (Intel HEX, S19, ...).
@@ -325,9 +327,12 @@ func (m *Module) newLayoutInfo(rl *RecordLayout) *layoutInfo {
 	return &layoutInfo{rl: rl, el: el, err: err, align: m.alignments(rl)}
 }
 
-// prepareLayouts builds the layout cache. It is called once after parsing;
-// afterwards the cache is only read, so decoding may run concurrently.
+// prepareLayouts builds the caches of resolved dependencies (record layouts,
+// conversions, formulas). It is called once after parsing; afterwards the
+// caches are only read, so decoding may run concurrently.
 func (m *Module) prepareLayouts() {
+	m.prepareConversions()
+	m.prepareFormulas()
 	m.layouts = make(map[string]*layoutInfo, len(m.RecordLayouts))
 	for name := range m.RecordLayouts {
 		rl := m.RecordLayouts[name]
@@ -1025,10 +1030,8 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 		}
 		b = append([]byte(nil), b...) // do not hand out memory of the image
-		if i := strings.IndexByte(string(b), 0); i >= 0 {
-			b = b[:i]
-		}
-		cv.String, cv.Bytes, cv.Dims = string(b), b, []int{n}
+		cv.String, cv.Bytes = decodeString(b, c.encoding, order)
+		cv.Dims = []int{n}
 		return cv, nil
 	}
 
@@ -1251,7 +1254,7 @@ func rescaleAxis(pairs [][2]float64, n int) []float64 {
 
 func (m *Module) evalVirtual(c Characteristic, mem Memory, depth int) (CalibrationValues, error) {
 	vc := c.virtualCharacteristic[0]
-	env := &FormulaEnv{Vars: map[string][]float64{}, SystemConstants: m.ModPar.SystemConstants}
+	env := &FormulaEnv{Vars: map[string][]float64{}}
 	n := 1
 	var dims []int
 	var axes []AxisValues
@@ -1269,13 +1272,109 @@ func (m *Module) evalVirtual(c Characteristic, mem Memory, depth int) (Calibrati
 		dims = []int{1}
 	}
 	cv := CalibrationValues{Name: c.Name, Kind: string(c.Type), Dims: dims, Axes: axes, Phys: make([]float64, n)}
+	f, err := m.formula(vc.formula)
+	if err != nil {
+		return cv, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
+	}
 	for k := 0; k < n; k++ {
 		env.Index = k
-		v, err := EvalFormula(vc.formula, env)
+		v, err := f.Eval(env)
 		if err != nil {
 			return cv, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
 		}
 		cv.Phys[k] = v
 	}
 	return cv, nil
+}
+
+// prepareFormulas compiles the formulas of all VIRTUAL_CHARACTERISTICs once.
+func (m *Module) prepareFormulas() {
+	m.formulas = make(map[string]*compiledOrErr)
+	for name := range m.Characteristics {
+		c := m.Characteristics[name]
+		if len(c.virtualCharacteristic) > 0 && c.virtualCharacteristic[0].formulaSet {
+			f := c.virtualCharacteristic[0].formula
+			if _, ok := m.formulas[f]; !ok {
+				cf, err := CompileFormula(f, m.ModPar.SystemConstants)
+				m.formulas[f] = &compiledOrErr{cf, err}
+			}
+		}
+	}
+}
+
+type compiledOrErr struct {
+	f   *CompiledFormula
+	err error
+}
+
+// formula returns the compiled formula (prepared or compiled now).
+func (m *Module) formula(src string) (*CompiledFormula, error) {
+	if c, ok := m.formulas[src]; ok {
+		return c.f, c.err
+	}
+	return CompileFormula(src, m.ModPar.SystemConstants)
+}
+
+// decodeString decodes a CHARACTERISTIC of type ASCII. ENCODING selects
+// UTF8, UTF16 or UTF32 (code units in ECU byte order); without ENCODING the
+// object is an array of 8 bit characters, interpreted as ISO-8859-1 like an
+// A2L file without byte order mark. The string ends at the first NUL
+// character. bytes is the raw content up to that terminator.
+func decodeString(b []byte, enc encodingEnum, order ByteOrderEnum) (string, []byte) {
+	unit := 1
+	switch enc {
+	case UTF16:
+		unit = 2
+	case UTF32:
+		unit = 4
+	}
+	n := len(b) / unit * unit
+	end := n
+	for i := 0; i < n; i += unit {
+		if loadUint(b[i:i+unit], order) == 0 {
+			end = i
+			break
+		}
+	}
+	raw := b[:end]
+	switch enc {
+	case UTF8:
+		return strings.ToValidUTF8(string(raw), "\uFFFD"), raw
+	case UTF16:
+		u := make([]uint16, 0, end/2)
+		for i := 0; i < end; i += 2 {
+			u = append(u, uint16(loadUint(raw[i:i+2], order)))
+		}
+		return string(utf16.Decode(u)), raw
+	case UTF32:
+		r := make([]rune, 0, end/4)
+		for i := 0; i < end; i += 4 {
+			c := rune(loadUint(raw[i:i+4], order))
+			if !utf8.ValidRune(c) {
+				c = utf8.RuneError
+			}
+			r = append(r, c)
+		}
+		return string(r), raw
+	}
+	return latin1ToUTF8(raw), raw
+}
+
+// latin1ToUTF8 converts ISO-8859-1 bytes to a UTF-8 string.
+func latin1ToUTF8(b []byte) string {
+	ascii := true
+	for _, c := range b {
+		if c >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return string(b)
+	}
+	r := make([]rune, len(b))
+	for i, c := range b {
+		r[i] = rune(c)
+	}
+	return string(r)
 }

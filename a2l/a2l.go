@@ -154,7 +154,7 @@ func readFileToString(filepath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cleanedStr := cleanBytesString(bytesString)
+	cleanedStr := cleanBytesString(toUTF8(bytesString))
 	return cleanedStr, nil
 }
 

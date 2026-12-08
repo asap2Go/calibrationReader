@@ -9,18 +9,117 @@ import (
 // noCompuMethod is the reserved conversion name for "no conversion".
 const noCompuMethod = "NO_COMPU_METHOD"
 
+// converter is a COMPU_METHOD with all its references resolved: compiled
+// formula, conversion tables and the STATUS_STRING_REF table. Converters are
+// built once after parsing and only read afterwards.
+type converter struct {
+	cm      *CompuMethod
+	formula *CompiledFormula
+	tab     *CompuTab
+	vtab    *CompuVTab
+	vrange  *CompuVTabRange
+	// status texts that replace the numeric conversion (STATUS_STRING_REF)
+	statusTab   *CompuVTab
+	statusRange *CompuVTabRange
+	// err is a resolution problem (missing table, invalid formula); it is
+	// reported when a value has to be converted with this method
+	err error
+}
+
+func (m *Module) newConverter(cm *CompuMethod) *converter {
+	cv := &converter{cm: cm}
+	if ref := cm.StatusStringRef.ConversionTable; cm.StatusStringRef.ConversionTableSet && ref != "" {
+		if vt, ok := m.CompuVTabs[ref]; ok {
+			cv.statusTab = &vt
+		} else if vr, ok := m.CompuVTabRanges[ref]; ok {
+			cv.statusRange = &vr
+		} else {
+			cv.err = fmt.Errorf("compu method %q: STATUS_STRING_REF table %q not found", cm.Name, ref)
+			return cv
+		}
+	}
+	switch cm.ConversionType {
+	case Form:
+		if len(cm.Formula) == 0 || len(cm.Formula[0].fx) == 0 {
+			cv.err = fmt.Errorf("compu method %q: FORMULA missing", cm.Name)
+			break
+		}
+		cv.formula, cv.err = CompileFormula(strings.Join(cm.Formula[0].fx, " "), m.ModPar.SystemConstants)
+	case TabIntp, TabNointp:
+		if ct, ok := m.CompuTabs[cm.CompuTabRef.ConversionTable]; ok {
+			cv.tab = &ct
+		} else {
+			cv.err = fmt.Errorf("compu tab %q not found", cm.CompuTabRef.ConversionTable)
+		}
+	case TabVerb:
+		ref := cm.CompuTabRef.ConversionTable
+		if vt, ok := m.CompuVTabs[ref]; ok {
+			cv.vtab = &vt
+		} else if vr, ok := m.CompuVTabRanges[ref]; ok {
+			cv.vrange = &vr
+		} else {
+			cv.err = fmt.Errorf("verbal conversion table %q not found", ref)
+		}
+	case Identical, Linear, RatFunc:
+	default:
+		cv.err = fmt.Errorf("compu method %q: unsupported conversion type %q", cm.Name, cm.ConversionType)
+	}
+	return cv
+}
+
+// prepareConversions resolves every COMPU_METHOD once after parsing; the
+// converters are only read afterwards, so conversion may run concurrently.
+func (m *Module) prepareConversions() {
+	m.converters = make(map[string]*converter, len(m.CompuMethods))
+	for name := range m.CompuMethods {
+		cm := m.CompuMethods[name]
+		m.converters[name] = m.newConverter(&cm)
+	}
+}
+
+// converter returns the prepared converter; modules that were not built by
+// the parser get an uncached one.
+func (m *Module) converter(name string) (*converter, bool) {
+	if cv, ok := m.converters[name]; ok {
+		return cv, true
+	}
+	cm, ok := m.CompuMethods[name]
+	if !ok {
+		return nil, false
+	}
+	return m.newConverter(&cm), true
+}
+
 // ConvertToPhys converts an ECU internal value into its physical
 // representation using the named COMPU_METHOD.
-// For verbal conversions (TAB_VERB) the text is returned and isText is true;
-// phys then still holds the internal value.
+// For verbal conversions (TAB_VERB) and status texts (STATUS_STRING_REF) the
+// text is returned and isText is true; phys then still holds the internal value.
 func (m *Module) ConvertToPhys(compuMethod string, raw float64) (phys float64, text string, isText bool, err error) {
 	if compuMethod == "" || compuMethod == noCompuMethod {
 		return raw, "", false, nil
 	}
-	cm, ok := m.CompuMethods[compuMethod]
+	cv, ok := m.converter(compuMethod)
 	if !ok {
 		return raw, "", false, fmt.Errorf("compu method %q not found", compuMethod)
 	}
+	return cv.convert(raw)
+}
+
+func (cv *converter) convert(raw float64) (float64, string, bool, error) {
+	// status texts are checked first and regardless of the limits
+	if cv.statusTab != nil {
+		if t, ok := lookupVTab(cv.statusTab, raw); ok {
+			return raw, t, true, nil
+		}
+	} else if cv.statusRange != nil {
+		if t, ok := lookupVTabRange(cv.statusRange, raw); ok {
+			return raw, t, true, nil
+		}
+	}
+	if cv.err != nil {
+		return raw, "", false, cv.err
+	}
+	cm := cv.cm
 	switch cm.ConversionType {
 	case Identical:
 		return raw, "", false, nil
@@ -30,45 +129,47 @@ func (m *Module) ConvertToPhys(compuMethod string, raw float64) (phys float64, t
 		p, err := invertRatFunc(cm.Coeffs, raw)
 		return p, "", false, err
 	case Form:
-		if len(cm.Formula) == 0 || len(cm.Formula[0].fx) == 0 {
-			return raw, "", false, fmt.Errorf("compu method %q: FORMULA missing", cm.Name)
-		}
-		env := &FormulaEnv{Vars: map[string][]float64{"X1": {raw}}, SystemConstants: m.ModPar.SystemConstants}
-		p, err := EvalFormula(strings.Join(cm.Formula[0].fx, " "), env)
+		p, err := cv.formula.EvalX(raw)
 		return p, "", false, err
 	case TabIntp, TabNointp:
-		ct, ok := m.CompuTabs[cm.CompuTabRef.ConversionTable]
-		if !ok {
-			return raw, "", false, fmt.Errorf("compu tab %q not found", cm.CompuTabRef.ConversionTable)
-		}
-		return evalCompuTab(&ct, cm.ConversionType == TabIntp, raw)
+		return evalCompuTab(cv.tab, cm.ConversionType == TabIntp, raw)
 	case TabVerb:
-		ref := cm.CompuTabRef.ConversionTable
-		if vt, ok := m.CompuVTabs[ref]; ok {
-			for i, in := range vt.InVal {
-				if in == raw && i < len(vt.OutVal) {
-					return raw, unquote(vt.OutVal[i]), true, nil
-				}
+		if cv.vtab != nil {
+			if t, ok := lookupVTab(cv.vtab, raw); ok {
+				return raw, t, true, nil
 			}
-			return raw, unquote(vt.DefaultValue.DisplayString), true, nil
+			return raw, unquote(cv.vtab.DefaultValue.DisplayString), true, nil
 		}
-		if vr, ok := m.CompuVTabRanges[ref]; ok {
-			isInt := raw == math.Trunc(raw)
-			for i := range vr.OutVal {
-				if i >= len(vr.InValMin) || i >= len(vr.InValMax) {
-					break
-				}
-				lo, hi := vr.InValMin[i], vr.InValMax[i]
-				// integer values: [min, max]; float values: [min, max)
-				if raw >= lo && (raw < hi || isInt && raw == hi) {
-					return raw, unquote(vr.OutVal[i]), true, nil
-				}
-			}
-			return raw, unquote(vr.DefaultValue.DisplayString), true, nil
+		if t, ok := lookupVTabRange(cv.vrange, raw); ok {
+			return raw, t, true, nil
 		}
-		return raw, "", false, fmt.Errorf("verbal conversion table %q not found", ref)
+		return raw, unquote(cv.vrange.DefaultValue.DisplayString), true, nil
 	}
 	return raw, "", false, fmt.Errorf("compu method %q: unsupported conversion type %q", cm.Name, cm.ConversionType)
+}
+
+func lookupVTab(vt *CompuVTab, raw float64) (string, bool) {
+	for i, in := range vt.InVal {
+		if in == raw && i < len(vt.OutVal) {
+			return unquote(vt.OutVal[i]), true
+		}
+	}
+	return "", false
+}
+
+func lookupVTabRange(vr *CompuVTabRange, raw float64) (string, bool) {
+	isInt := raw == math.Trunc(raw)
+	for i := range vr.OutVal {
+		if i >= len(vr.InValMin) || i >= len(vr.InValMax) {
+			break
+		}
+		lo, hi := vr.InValMin[i], vr.InValMax[i]
+		// integer values: [min, max]; float values: [min, max)
+		if raw >= lo && (raw < hi || isInt && raw == hi) {
+			return unquote(vr.OutVal[i]), true
+		}
+	}
+	return "", false
 }
 
 func evalCompuTab(ct *CompuTab, interpolate bool, raw float64) (float64, string, bool, error) {
