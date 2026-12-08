@@ -7,7 +7,10 @@ package memory
 
 import (
 	"fmt"
+	"runtime"
 	"sort"
+	"strings"
+	"sync"
 )
 
 // Segment is a contiguous block of bytes starting at Start.
@@ -101,6 +104,14 @@ func (im *Image) ToMap() map[uint32]byte {
 // Builder collects data records in file order and produces an Image.
 type Builder struct {
 	segs []Segment
+	// hint is the number of data bytes still expected; a new segment
+	// reserves that much capacity so it rarely has to grow
+	hint int
+}
+
+// SetHint sets the number of data bytes still expected (an estimate).
+func (b *Builder) SetHint(n int) {
+	b.hint = n
 }
 
 // Add appends data at addr. The data is copied. Records that continue the
@@ -109,40 +120,115 @@ func (b *Builder) Add(addr uint32, data []byte) {
 	if len(data) == 0 {
 		return
 	}
+	b.hint -= len(data)
 	if n := len(b.segs); n > 0 && b.segs[n-1].End() == uint64(addr) {
 		b.segs[n-1].Data = append(b.segs[n-1].Data, data...)
 		return
 	}
-	b.segs = append(b.segs, Segment{Start: addr, Data: append(make([]byte, 0, 4096), data...)})
+	c := b.hint + len(data)
+	if c < 4096 {
+		c = 4096
+	}
+	b.segs = append(b.segs, Segment{Start: addr, Data: append(make([]byte, 0, c), data...)})
+}
+
+// Shift moves all collected segments by delta (with uint32 wrap-around, as
+// base + offset address arithmetic of the record formats).
+func (b *Builder) Shift(delta uint32) {
+	for i := range b.segs {
+		b.segs[i].Start += delta
+	}
+}
+
+// Append moves the segments of o behind those of b without copying data.
+// o is empty afterwards.
+func (b *Builder) Append(o *Builder) {
+	b.segs = append(b.segs, o.segs...)
+	o.segs = nil
 }
 
 // Image sorts and merges the collected segments. Overlapping data is an error,
-// as it was for the former map based readers.
+// as it was for the former map based readers. Contiguous segments are copied
+// once into a buffer of the exact size.
 func (b *Builder) Image() (*Image, error) {
 	segs := b.segs
+	b.segs = nil
 	sort.SliceStable(segs, func(i, j int) bool { return segs[i].Start < segs[j].Start })
 	out := make([]Segment, 0, len(segs))
-	for _, s := range segs {
-		if n := len(out); n > 0 {
-			last := &out[n-1]
-			if uint64(s.Start) < last.End() {
-				return nil, fmt.Errorf("colliding address values at address 0x%X", s.Start)
+	for i := 0; i < len(segs); {
+		end := segs[i].End()
+		size := len(segs[i].Data)
+		j := i + 1
+		for ; j < len(segs) && uint64(segs[j].Start) <= end; j++ {
+			if uint64(segs[j].Start) < end {
+				return nil, fmt.Errorf("colliding address values at address 0x%X", segs[j].Start)
 			}
-			if uint64(s.Start) == last.End() {
-				last.Data = append(last.Data, s.Data...)
-				continue
+			end = segs[j].End()
+			size += len(segs[j].Data)
+		}
+		if j == i+1 {
+			s := segs[i]
+			// release spare capacity of the growing buffers
+			if cap(s.Data) > len(s.Data)+len(s.Data)/2 {
+				s.Data = append([]byte(nil), s.Data...)
 			}
+			out = append(out, s)
+		} else {
+			out = append(out, Segment{Start: segs[i].Start, Data: concat(segs[i:j], size)})
 		}
-		out = append(out, s)
+		i = j
 	}
-	for i := range out {
-		// release spare capacity of the growing buffers
-		if cap(out[i].Data) > len(out[i].Data)+len(out[i].Data)/4 {
-			out[i].Data = append([]byte(nil), out[i].Data...)
-		}
-	}
-	b.segs = nil
 	return &Image{Segments: out}, nil
+}
+
+// concat copies the data of contiguous segments into one buffer of the
+// given size; large buffers are filled by several goroutines.
+func concat(parts []Segment, size int) []byte {
+	buf := make([]byte, size)
+	workers := runtime.GOMAXPROCS(0)
+	if size < 1<<20 || workers < 2 {
+		off := 0
+		for _, p := range parts {
+			off += copy(buf[off:], p.Data)
+		}
+		return buf
+	}
+	var wg sync.WaitGroup
+	off := 0
+	for _, p := range parts {
+		wg.Add(1)
+		go func(dst, src []byte) {
+			defer wg.Done()
+			copy(dst, src)
+		}(buf[off:off+len(p.Data)], p.Data)
+		off += len(p.Data)
+	}
+	wg.Wait()
+	return buf
+}
+
+// SplitLines splits text into at most n parts of similar size that each
+// end at a line end, so every line is contained in exactly one part.
+func SplitLines(text string, n int) []string {
+	parts := make([]string, 0, n)
+	start := 0
+	for k := 1; k <= n && start < len(text); k++ {
+		end := len(text)
+		if k < n {
+			end = len(text) * k / n
+			if end < start {
+				end = start
+			}
+			if i := strings.IndexByte(text[end:], '\n'); i >= 0 {
+				end += i + 1
+			} else {
+				end = len(text)
+			}
+		}
+		parts = append(parts, text[start:end])
+		start = end
+	}
+	return parts
 }
 
 // Covered returns how many bytes of [addr, addr+n) are contained in the image.

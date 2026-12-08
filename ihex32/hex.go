@@ -1,11 +1,12 @@
 package ihex32
 
 import (
-	"github.com/asap2Go/calibrationReader/memory"
 	"encoding/hex"
 	"errors"
+	"github.com/asap2Go/calibrationReader/memory"
 	"os"
 	"runtime"
+	"unsafe"
 
 	"github.com/rs/zerolog/log"
 )
@@ -113,8 +114,17 @@ func readFileToString(filepath string) (string, error) {
 		err = errors.New("could not read file")
 		log.Err(err).Str("path", filepath)
 	}
-	text := string(bytesString)
-	return text, err
+	//view the bytes as string without copying the whole file
+	return bytesToString(bytesString), err
+}
+
+// bytesToString returns a string sharing the memory of b (no copy).
+// b must not be modified afterwards.
+func bytesToString(b []byte) string {
+	if len(b) == 0 {
+		return ""
+	}
+	return *(*string)(unsafe.Pointer(&b))
 }
 
 // ParseFromFile parses a hex file from a given filepath and return a hex struct containing all data as bytes with their addresses.
@@ -131,7 +141,6 @@ func ParseFromFile(filepath string) (*memory.Image, error) {
 	}
 	return h, nil
 }
-
 
 // hexToByte converts a two character hexString to a single byte. fails if input is too long or not valid hex.
 func hexToByte(str string) (byte, error) {

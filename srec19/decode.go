@@ -2,7 +2,9 @@ package srec19
 
 import (
 	"errors"
+	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/asap2Go/calibrationReader/memory"
 	"github.com/rs/zerolog/log"
@@ -36,7 +38,7 @@ func decodeHexBytes(dst []byte, src string) bool {
 
 // decoder turns Motorola S-records into the address → byte map in a single pass.
 type decoder struct {
-	b    memory.Builder
+	b   memory.Builder
 	buf [256]byte
 }
 
@@ -104,8 +106,8 @@ func (d *decoder) line(l string) error {
 	return nil
 }
 
-func decodeText(text string) (*memory.Image, error) {
-	d := newDecoder()
+// lines processes all lines of text.
+func (d *decoder) lines(text string) error {
 	for len(text) > 0 {
 		var l string
 		if i := strings.IndexByte(text, '\n'); i >= 0 {
@@ -114,8 +116,57 @@ func decodeText(text string) (*memory.Image, error) {
 			l, text = text, ""
 		}
 		if err := d.line(l); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// parallelMinSize is the text size from which decodeText uses several goroutines.
+var parallelMinSize = 1 << 20
+
+// dataHint estimates the number of data bytes in n bytes of record text.
+func dataHint(n int) int {
+	return n / 2
+}
+
+func decodeText(text string) (*memory.Image, error) {
+	return decodeTextWorkers(text, runtime.GOMAXPROCS(0))
+}
+
+// decodeTextWorkers decodes text, split into line aligned chunks for large
+// inputs. S-records carry absolute addresses, so the chunks are independent.
+func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
+	if workers < 2 || len(text) < parallelMinSize {
+		d := newDecoder()
+		d.b.SetHint(dataHint(len(text)))
+		if err := d.lines(text); err != nil {
+			return nil, err
+		}
+		return d.b.Image()
+	}
+	chunks := memory.SplitLines(text, workers)
+	ds := make([]*decoder, len(chunks))
+	errs := make([]error, len(chunks))
+	var wg sync.WaitGroup
+	for i := range chunks {
+		ds[i] = newDecoder()
+		ds[i].b.SetHint(dataHint(len(chunks[i])))
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			errs[i] = ds[i].lines(chunks[i])
+		}(i)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
 			return nil, err
 		}
 	}
-	return d.b.Image()
+	var all memory.Builder
+	for _, d := range ds {
+		all.Append(&d.b)
+	}
+	return all.Image()
 }

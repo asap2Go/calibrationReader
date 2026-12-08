@@ -2,7 +2,9 @@ package ihex32
 
 import (
 	"errors"
+	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/asap2Go/calibrationReader/memory"
 	"github.com/rs/zerolog/log"
@@ -39,11 +41,17 @@ func decodeHexBytes(dst []byte, src string) bool {
 type decoder struct {
 	b    memory.Builder
 	base uint32 // upper address from record type 02 / 04
-	buf  [256 + 5]byte
+	// baseKnown is false for a chunk of a parallel decode until its first
+	// address record: the base is then defined by the preceding chunks, so
+	// the data goes to head with base 0 and is shifted afterwards
+	baseKnown bool
+	baseSet   bool // an address record was seen
+	head      memory.Builder
+	buf       [256 + 5]byte
 }
 
 func newDecoder() *decoder {
-	return &decoder{}
+	return &decoder{baseKnown: true}
 }
 
 // line processes one line; malformed lines are skipped with a warning,
@@ -85,21 +93,27 @@ func (d *decoder) line(l string) error {
 	data := rec[4 : 4+count]
 	switch rec[3] {
 	case 0x00: // data
-		d.b.Add(d.base+addr, data)
+		if d.baseKnown {
+			d.b.Add(d.base+addr, data)
+		} else {
+			d.head.Add(addr, data)
+		}
 	case 0x02: // extended segment address
 		if count == 2 {
 			d.base = (uint32(data[0])<<8 | uint32(data[1])) << 4
+			d.baseKnown, d.baseSet = true, true
 		}
 	case 0x04: // extended linear address
 		if count == 2 {
 			d.base = (uint32(data[0])<<8 | uint32(data[1])) << 16
+			d.baseKnown, d.baseSet = true, true
 		}
 	}
 	return nil
 }
 
-func decodeText(text string) (*memory.Image, error) {
-	d := newDecoder()
+// lines processes all lines of text.
+func (d *decoder) lines(text string) error {
 	for len(text) > 0 {
 		var l string
 		if i := strings.IndexByte(text, '\n'); i >= 0 {
@@ -108,8 +122,68 @@ func decodeText(text string) (*memory.Image, error) {
 			l, text = text, ""
 		}
 		if err := d.line(l); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// parallelMinSize is the text size from which decodeText uses several goroutines.
+var parallelMinSize = 1 << 20
+
+// dataHint estimates the number of data bytes in n bytes of record text.
+func dataHint(n int) int {
+	return n / 2
+}
+
+func decodeText(text string) (*memory.Image, error) {
+	return decodeTextWorkers(text, runtime.GOMAXPROCS(0))
+}
+
+// decodeTextWorkers decodes text, split into line aligned chunks for large
+// inputs. Each chunk is decoded on its own; the address base a chunk starts
+// with is the last base of the chunks before it, so data a chunk reads before
+// its first address record is shifted once all chunks are done. The result
+// is identical to a sequential decode.
+func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
+	if workers < 2 || len(text) < parallelMinSize {
+		d := newDecoder()
+		d.b.SetHint(dataHint(len(text)))
+		if err := d.lines(text); err != nil {
+			return nil, err
+		}
+		return d.b.Image()
+	}
+	chunks := memory.SplitLines(text, workers)
+	ds := make([]*decoder, len(chunks))
+	errs := make([]error, len(chunks))
+	var wg sync.WaitGroup
+	for i := range chunks {
+		d := newDecoder()
+		d.baseKnown = i == 0
+		d.b.SetHint(dataHint(len(chunks[i])))
+		ds[i] = d
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			errs[i] = ds[i].lines(chunks[i])
+		}(i)
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
 			return nil, err
 		}
 	}
-	return d.b.Image()
+	var all memory.Builder
+	var base uint32
+	for _, d := range ds {
+		d.head.Shift(base)
+		all.Append(&d.head)
+		all.Append(&d.b)
+		if d.baseSet {
+			base = d.base
+		}
+	}
+	return all.Image()
 }
