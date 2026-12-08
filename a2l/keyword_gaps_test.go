@@ -157,3 +157,27 @@ func TestDecodeStringEncodings(t *testing.T) {
 		t.Errorf("utf8: %q", s)
 	}
 }
+
+// Positional parameters whose Set flag was never set, so every following
+// token overwrote them (MEASUREMENT conversion ended up as the upper limit).
+func TestPositionalSetFlags(t *testing.T) {
+	m := parseSnippet(t, `
+/begin MEASUREMENT M1 "desc" UWORD CM_X 2 0.5 -10 300 /end MEASUREMENT
+/begin TYPEDEF_MEASUREMENT TM "" UBYTE CM_Y 1 0 0 100 /end TYPEDEF_MEASUREMENT
+/begin UNIT U1 "unit desc" "km/h" DERIVED /end UNIT
+/begin FRAME F1 "frame desc" 3 100 FRAME_MEASUREMENT M1 /end FRAME
+`)
+	ms := m.Measurements["M1"]
+	if ms.conversion != "CM_X" || ms.resolution != 2 || ms.accuracy != 0.5 || ms.lowerLimit != -10 || ms.upperLimit != 300 {
+		t.Errorf("MEASUREMENT: %+v", ms)
+	}
+	if tm := m.typeDefMeasurements["TM"]; tm.conversion != "CM_Y" || tm.upperLimit != 100 {
+		t.Errorf("TYPEDEF_MEASUREMENT: conversion %q upper %v", tm.conversion, tm.upperLimit)
+	}
+	if u := m.Units["U1"]; u.display != `"km/h"` || u.Type != Derived {
+		t.Errorf("UNIT: %+v", u)
+	}
+	if f := m.frame; f.name != "F1" || f.longIdentifier != `"frame desc"` || f.scalingUnit != 3 || f.rate != 100 {
+		t.Errorf("FRAME: %+v", f)
+	}
+}

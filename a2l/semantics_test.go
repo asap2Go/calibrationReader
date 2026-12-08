@@ -263,3 +263,32 @@ func TestEcuCalibrationOffsetNearPointer(t *testing.T) {
 		t.Fatalf("%v %v", v.Raw, err)
 	}
 }
+
+// PHYS_UNIT at the object wins over the COMPU_METHOD; REF_UNIT is used when
+// the COMPU_METHOD has no unit string; MOD_COMMON DEPOSIT is the default.
+func TestUnitsAndDefaultDeposit(t *testing.T) {
+	m := parseSnippet(t, `
+/begin MOD_COMMON "" DEPOSIT DIFFERENCE /end MOD_COMMON
+/begin UNIT U_KMH "" "km/h" DERIVED /end UNIT
+/begin COMPU_METHOD CM_REF "" IDENTICAL "%4.1" "" REF_UNIT U_KMH /end COMPU_METHOD
+/begin COMPU_METHOD CM_DEG "" IDENTICAL "%4.1" "degC" /end COMPU_METHOD
+/begin RECORD_LAYOUT RL_C
+  AXIS_PTS_X 1 UBYTE INDEX_INCR DIRECT
+  FNC_VALUES 2 UBYTE ROW_DIR DIRECT
+/end RECORD_LAYOUT
+/begin CHARACTERISTIC K "" CURVE 0x10 RL_C 0 CM_DEG 0 255
+  PHYS_UNIT "K"
+  /begin AXIS_DESCR STD_AXIS NO_INPUT_QUANTITY CM_REF 3 0 255 /end AXIS_DESCR
+/end CHARACTERISTIC
+`)
+	v, err := m.ReadValues("K", testMem{0x10, []byte{10, 5, 5, 1, 2, 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Unit != "K" || v.Axes[0].Unit != "km/h" {
+		t.Errorf("units: %q %q", v.Unit, v.Axes[0].Unit)
+	}
+	if !reflect.DeepEqual(v.Axes[0].Raw, []float64{10, 15, 20}) {
+		t.Errorf("DEPOSIT DIFFERENCE from MOD_COMMON: %v", v.Axes[0].Raw)
+	}
+}

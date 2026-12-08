@@ -24,6 +24,8 @@ type AxisValues struct {
 	Raw       []float64 // ECU internal values (nil for CURVE_AXIS)
 	Phys      []float64
 	Text      []string // set when the axis uses a verbal conversion
+	Format    string   // display format of the axis points
+	Unit      string   // physical unit of the axis points
 }
 
 // CalibrationValues is the decoded content of a CHARACTERISTIC, AXIS_PTS or BLOB.
@@ -969,9 +971,9 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 	cv.Raw = res.axisRaw[0]
 	cv.Dims = []int{len(cv.Raw)}
 	cv.decreasing = res.axisDecr[0]
-	cv.Format, cv.Unit = m.displayFormat(ap.format, ap.conversion)
+	cv.Format, cv.Unit = m.displayFormat(ap.format, ap.physUnit, ap.conversion)
 	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(ap.lowerLimit, ap.upperLimit, ap.lowerLimitSet && ap.upperLimitSet, ap.extendedLimits)
-	if ap.deposit.modeSet && ap.deposit.mode == Difference {
+	if m.differenceDeposit(ap.deposit) {
 		cv.Raw = undoDifference(cv.Raw)
 	}
 	cv.Phys, cv.Text, err = m.convertAll(ap.conversion, cv.Raw)
@@ -1156,7 +1158,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 			cv.Raw = reverseAlong(cv.Raw, cv.Dims, d)
 		}
 	}
-	cv.Format, cv.Unit = m.displayFormat(c.format, c.conversion)
+	cv.Format, cv.Unit = m.displayFormat(c.format, c.physUnit, c.conversion)
 	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(c.lowerLimit, c.upperLimit, c.lowerLimitSet && c.upperLimitSet, c.extendedLimits)
 	if c.bitMask.maskSet {
 		if err := applyBitMask(cv.Raw, c.bitMask.mask); err != nil {
@@ -1173,7 +1175,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		switch ad.attribute {
 		case stdAxis:
 			ax.Raw = res.axisRaw[d]
-			if ad.deposit.modeSet && ad.deposit.mode == Difference {
+			if m.differenceDeposit(ad.deposit) {
 				ax.Raw = undoDifference(ax.Raw)
 			}
 		case fixAxis:
@@ -1205,6 +1207,10 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 			return cv, fmt.Errorf("CHARACTERISTIC %s: axis %s: %w", name, axisSuffix[d], err)
 		}
 	}
+	for d := 0; d < ndims; d++ {
+		ad := &c.axisDescr[d]
+		axes[d].Format, axes[d].Unit = m.displayFormat(ad.format, ad.physUnit, ad.conversion)
+	}
 	cv.Axes = axes
 	return cv, nil
 }
@@ -1225,17 +1231,37 @@ func reverseAlong(v []float64, dims []int, d int) []float64 {
 	return out
 }
 
-func (m *Module) displayFormat(f format, conversion string) (string, string) {
+// displayFormat returns display format and unit of an object: FORMAT and
+// PHYS_UNIT at the object win over the COMPU_METHOD, whose unit is its unit
+// string or, if that is empty, the display string of its REF_UNIT.
+func (m *Module) displayFormat(f format, pu physUnit, conversion string) (string, string) {
 	cm, ok := m.CompuMethods[conversion]
 	fs := ""
 	unit := ""
 	if ok {
 		fs, unit = cm.Format, strings.Trim(cm.Unit, "\"")
+		if unit == "" && cm.RefUnit.unitSet {
+			if u, ok := m.Units[cm.RefUnit.unit]; ok {
+				unit = strings.Trim(u.display, "\"")
+			}
+		}
 	}
 	if f.formatStringSet {
 		fs = f.formatString
 	}
+	if pu.unitSet {
+		unit = strings.Trim(pu.unit, "\"")
+	}
 	return strings.Trim(fs, "\""), unit
+}
+
+// differenceDeposit reports DEPOSIT DIFFERENCE of an axis; without DEPOSIT
+// at the object the default of MOD_COMMON applies.
+func (m *Module) differenceDeposit(d deposit) bool {
+	if d.modeSet {
+		return d.mode == Difference
+	}
+	return m.ModCommon.deposit.modeSet && m.ModCommon.deposit.mode == Difference
 }
 
 func pickLimits(lo, hi float64, set bool, ext extendedLimits) (float64, float64, bool) {
