@@ -1,0 +1,1174 @@
+package a2l
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Memory gives read access to an ECU memory image (Intel HEX, S19, ...).
+type Memory interface {
+	ReadBytes(addr uint32, n uint32) ([]byte, error)
+}
+
+// AxisValues holds the axis points of one dimension of a calibration object.
+type AxisValues struct {
+	Attribute string    // STD_AXIS, COM_AXIS, FIX_AXIS, RES_AXIS, CURVE_AXIS
+	Ref       string    // referenced AXIS_PTS / CURVE for COM_, RES_ and CURVE_AXIS
+	Raw       []float64 // ECU internal values (nil for CURVE_AXIS)
+	Phys      []float64
+	Text      []string // set when the axis uses a verbal conversion
+}
+
+// CalibrationValues is the decoded content of a CHARACTERISTIC, AXIS_PTS or BLOB.
+// Multi-dimensional values are flattened with the X index varying fastest,
+// independent of the memory layout (ROW_DIR / COLUMN_DIR).
+type CalibrationValues struct {
+	Name   string
+	Kind   string // VALUE, VAL_BLK, CURVE, MAP, CUBOID, CUBE_4, CUBE_5, ASCII, AXIS_PTS, BLOB
+	Dims   []int  // X first
+	Raw    []float64
+	Phys   []float64
+	Text   []string // set when the values use a verbal conversion
+	String string   // ASCII
+	Bytes  []byte   // BLOB
+	Axes   []AxisValues
+	// RescalePairs is set for AXIS_PTS with AXIS_RESCALE_X: (axis, virtual) pairs.
+	RescalePairs [][2]float64
+	// Format is the display format ("%<length>.<layout>") from FORMAT or the COMPU_METHOD.
+	Format string
+	// Unit is the physical unit of the COMPU_METHOD.
+	Unit string
+
+	decreasing bool // AXIS_PTS deposited with INDEX_DECR
+}
+
+// Decimals returns the number of decimal places of the display format, or -1.
+func (cv *CalibrationValues) Decimals() int {
+	f := strings.Trim(cv.Format, "\" ")
+	i := strings.IndexByte(f, '.')
+	if i < 0 {
+		return -1
+	}
+	d, err := strconv.Atoi(f[i+1:])
+	if err != nil {
+		return -1
+	}
+	return d
+}
+
+var axisSuffix = [5]string{"X", "Y", "Z", "4", "5"}
+
+// ---------------------------------------------------------------------------
+// record layout elements
+
+type rlKind int
+
+const (
+	rlFncValues rlKind = iota
+	rlAxisPts
+	rlNoAxisPts
+	rlAxisRescale
+	rlNoRescale
+	rlOffset
+	rlShiftOp
+	rlDistOp
+	rlIdentification
+	rlReserved
+	rlRipAddrW
+	rlRipAddr
+	rlSrcAddr
+)
+
+type rlElement struct {
+	kind     rlKind
+	pos      uint16
+	dim      int // 0..4 for per-axis elements
+	datatype DataTypeEnum
+	size     uint32 // RESERVED
+	decr     bool
+	addr     AddrTypeEnum
+	maxPairs int
+}
+
+func (k rlKind) String() string {
+	return [...]string{"FNC_VALUES", "AXIS_PTS", "NO_AXIS_PTS", "AXIS_RESCALE", "NO_RESCALE", "OFFSET",
+		"SHIFT_OP", "DIST_OP", "IDENTIFICATION", "RESERVED", "RIP_ADDR_W", "RIP_ADDR", "SRC_ADDR"}[k]
+}
+
+func (rl *RecordLayout) elements() ([]rlElement, error) {
+	var el []rlElement
+	add := func(set bool, e rlElement) {
+		if set {
+			el = append(el, e)
+		}
+	}
+	if rl.FncValues.PositionSet {
+		el = append(el, rlElement{kind: rlFncValues, pos: rl.FncValues.Position, datatype: rl.FncValues.Datatype, addr: rl.FncValues.Addresstype})
+	}
+	ap := []struct {
+		set  bool
+		pos  uint16
+		dt   DataTypeEnum
+		incr indexOrderEnum
+		addr AddrTypeEnum
+	}{
+		{rl.AxisPtsX.PositionSet, rl.AxisPtsX.Position, rl.AxisPtsX.Datatype, rl.AxisPtsX.IndexIncr, rl.AxisPtsX.Addressing},
+		{rl.AxisPtsY.PositionSet, rl.AxisPtsY.Position, rl.AxisPtsY.Datatype, rl.AxisPtsY.IndexIncr, rl.AxisPtsY.Addressing},
+		{rl.AxisPtsZ.PositionSet, rl.AxisPtsZ.Position, rl.AxisPtsZ.Datatype, rl.AxisPtsZ.IndexIncr, rl.AxisPtsZ.Addressing},
+		{rl.AxisPts4.PositionSet, rl.AxisPts4.Position, rl.AxisPts4.Datatype, rl.AxisPts4.IndexIncr, rl.AxisPts4.Addressing},
+		{rl.AxisPts5.PositionSet, rl.AxisPts5.Position, rl.AxisPts5.Datatype, rl.AxisPts5.IndexIncr, rl.AxisPts5.Addressing},
+	}
+	for d, a := range ap {
+		add(a.set, rlElement{kind: rlAxisPts, pos: a.pos, dim: d, datatype: a.dt, decr: a.incr == indexDecr, addr: a.addr})
+	}
+	type pd struct {
+		set bool
+		pos uint16
+		dt  DataTypeEnum
+	}
+	perDim := func(kind rlKind, list [5]pd) {
+		for d, x := range list {
+			add(x.set, rlElement{kind: kind, pos: x.pos, dim: d, datatype: x.dt})
+		}
+	}
+	perDim(rlNoAxisPts, [5]pd{
+		{rl.NoAxisPtsX.PositionSet, rl.NoAxisPtsX.Position, rl.NoAxisPtsX.Datatype},
+		{rl.NoAxisPtsY.PositionSet, rl.NoAxisPtsY.Position, rl.NoAxisPtsY.Datatype},
+		{rl.NoAxisPtsZ.PositionSet, rl.NoAxisPtsZ.Position, rl.NoAxisPtsZ.Datatype},
+		{rl.NoAxisPts4.PositionSet, rl.NoAxisPts4.Position, rl.NoAxisPts4.Datatype},
+		{rl.NoAxisPts5.PositionSet, rl.NoAxisPts5.Position, rl.NoAxisPts5.Datatype}})
+	perDim(rlOffset, [5]pd{
+		{rl.OffsetX.PositionSet, rl.OffsetX.Position, rl.OffsetX.Datatype},
+		{rl.OffsetY.PositionSet, rl.OffsetY.Position, rl.OffsetY.Datatype},
+		{rl.OffsetZ.PositionSet, rl.OffsetZ.Position, rl.OffsetZ.Datatype},
+		{rl.Offset4.PositionSet, rl.Offset4.Position, rl.Offset4.Datatype},
+		{rl.Offset5.PositionSet, rl.Offset5.Position, rl.Offset5.Datatype}})
+	perDim(rlShiftOp, [5]pd{
+		{rl.ShiftOpX.PositionSet, rl.ShiftOpX.Position, rl.ShiftOpX.Datatype},
+		{rl.ShiftOpY.PositionSet, rl.ShiftOpY.Position, rl.ShiftOpY.Datatype},
+		{rl.ShiftOpZ.PositionSet, rl.ShiftOpZ.Position, rl.ShiftOpZ.Datatype},
+		{rl.ShiftOp4.PositionSet, rl.ShiftOp4.Position, rl.ShiftOp4.Datatype},
+		{rl.ShiftOp5.PositionSet, rl.ShiftOp5.Position, rl.ShiftOp5.Datatype}})
+	perDim(rlDistOp, [5]pd{
+		{rl.DistOpX.PositionSet, rl.DistOpX.Position, rl.DistOpX.Datatype},
+		{rl.DistOpY.PositionSet, rl.DistOpY.Position, rl.DistOpY.Datatype},
+		{rl.DistOpZ.PositionSet, rl.DistOpZ.Position, rl.DistOpZ.Datatype},
+		{rl.DistOp4.PositionSet, rl.DistOp4.Position, rl.DistOp4.Datatype},
+		{rl.DistOp5.PositionSet, rl.DistOp5.Position, rl.DistOp5.Datatype}})
+	perDim(rlRipAddr, [5]pd{
+		{rl.RipAddrX.positionSet, rl.RipAddrX.position, rl.RipAddrX.datatype},
+		{rl.RipAddrY.PositionSet, rl.RipAddrY.Position, rl.RipAddrY.Datatype},
+		{rl.RipAddrZ.PositionSet, rl.RipAddrZ.Position, rl.RipAddrZ.Datatype},
+		{rl.RipAddr4.PositionSet, rl.RipAddr4.Position, rl.RipAddr4.Datatype},
+		{rl.RipAddr5.PositionSet, rl.RipAddr5.Position, rl.RipAddr5.Datatype}})
+	perDim(rlSrcAddr, [5]pd{
+		{rl.SrcAddrX.positionSet, rl.SrcAddrX.position, rl.SrcAddrX.datatype},
+		{rl.SrcAddrY.positionSet, rl.SrcAddrY.position, rl.SrcAddrY.datatype},
+		{rl.SrcAddrZ.positionSet, rl.SrcAddrZ.position, rl.SrcAddrZ.datatype},
+		{rl.SrcAddr4.positionSet, rl.SrcAddr4.position, rl.SrcAddr4.datatype},
+		{rl.SrcAddr5.positionSet, rl.SrcAddr5.position, rl.SrcAddr5.datatype}})
+	add(rl.RipAddrW.PositionSet, rlElement{kind: rlRipAddrW, pos: rl.RipAddrW.Position, datatype: rl.RipAddrW.Datatype})
+	add(rl.Identification.PositionSet, rlElement{kind: rlIdentification, pos: rl.Identification.Position, datatype: rl.Identification.Datatype})
+	add(rl.NoRescaleX.PositionSet, rlElement{kind: rlNoRescale, pos: rl.NoRescaleX.Position, datatype: rl.NoRescaleX.Datatype})
+	add(rl.AxisRescaleX.PositionSet, rlElement{kind: rlAxisRescale, pos: rl.AxisRescaleX.Position, datatype: rl.AxisRescaleX.Datatype,
+		decr: rl.AxisRescaleX.IndexIncr == indexDecr, addr: rl.AxisRescaleX.Adressing, maxPairs: int(rl.AxisRescaleX.MaxNumberOfRescalePairs)})
+	reserved := rl.ReservedList
+	if len(reserved) == 0 && rl.Reserved.PositionSet {
+		reserved = []Reserved{rl.Reserved}
+	}
+	for _, r := range reserved {
+		size := uint32(1)
+		switch r.DataSize {
+		case WORD:
+			size = 2
+		case LONG:
+			size = 4
+		}
+		el = append(el, rlElement{kind: rlReserved, pos: r.Position, size: size})
+	}
+	sort.SliceStable(el, func(i, j int) bool { return el[i].pos < el[j].pos })
+	for i := 1; i < len(el); i++ {
+		if el[i].pos == el[i-1].pos {
+			return el, fmt.Errorf("record layout %s: position %d used twice (%s, %s)", rl.Name, el[i].pos, el[i-1].kind, el[i].kind)
+		}
+	}
+	return el, nil
+}
+
+func (rl *RecordLayout) fixNoAxisPts(d int) (int, bool) {
+	f := [5]struct {
+		n   uint16
+		set bool
+	}{
+		{rl.FixNoAxisPtsX.NumberOfAxisPoints, rl.FixNoAxisPtsX.NumberOfAxisPointsSet},
+		{rl.FixNoAxisPtsY.NumberOfAxisPoints, rl.FixNoAxisPtsY.NumberOfAxisPointsSet},
+		{rl.FixNoAxisPtsZ.NumberOfAxisPoints, rl.FixNoAxisPtsZ.NumberOfAxisPointsSet},
+		{rl.FixNoAxisPts4.NumberOfAxisPoints, rl.FixNoAxisPts4.NumberOfAxisPointsSet},
+		{rl.FixNoAxisPts5.NumberOfAxisPoints, rl.FixNoAxisPts5.NumberOfAxisPointsSet},
+	}[d]
+	return int(f.n), f.set
+}
+
+// ---------------------------------------------------------------------------
+// low level memory access
+
+// DataTypeSize returns the size in bytes of an ASAM data type.
+func DataTypeSize(dt DataTypeEnum) uint32 {
+	switch dt {
+	case UBYTE, SBYTE:
+		return 1
+	case UWORD, SWORD, Float16Ieee:
+		return 2
+	case ULONG, SLONG, Float32Ieee:
+		return 4
+	case AUint64, AInt64, Float64Ieee:
+		return 8
+	}
+	return 0
+}
+
+type memReader struct {
+	m     *Module
+	mem   Memory
+	rl    *RecordLayout
+	order ByteOrderEnum
+	pos   uint32
+}
+
+func pickAlign(rlSet bool, rlVal uint16, mcSet bool, mcVal uint16, def uint32) uint32 {
+	if rlSet && rlVal > 0 {
+		return uint32(rlVal)
+	}
+	if mcSet && mcVal > 0 {
+		return uint32(mcVal)
+	}
+	return def
+}
+
+func (r *memReader) alignment(dt DataTypeEnum) uint32 {
+	mc := &r.m.ModCommon
+	rl := r.rl
+	if rl == nil {
+		rl = &RecordLayout{}
+	}
+	switch dt {
+	case UBYTE, SBYTE:
+		return pickAlign(rl.AlignmentByte.AlignmentBorderSet, rl.AlignmentByte.AlignmentBorder, mc.AlignmentByte.AlignmentBorderSet, mc.AlignmentByte.AlignmentBorder, 1)
+	case UWORD, SWORD:
+		return pickAlign(rl.AlignmentWord.AlignmentBorderSet, rl.AlignmentWord.AlignmentBorder, mc.AlignmentWord.AlignmentBorderSet, mc.AlignmentWord.AlignmentBorder, 2)
+	case ULONG, SLONG:
+		return pickAlign(rl.AlignmentLong.AlignmentBorderSet, rl.AlignmentLong.AlignmentBorder, mc.AlignmentLong.AlignmentBorderSet, mc.AlignmentLong.AlignmentBorder, 4)
+	case AUint64, AInt64:
+		return pickAlign(rl.AlignmentInt64.AlignmentBorderSet, rl.AlignmentInt64.AlignmentBorder, mc.AlignmentInt64.AlignmentBorderSet, mc.AlignmentInt64.AlignmentBorder, 8)
+	case Float16Ieee:
+		return pickAlign(rl.AlignmentFloat16Ieee.AlignmentBorderSet, rl.AlignmentFloat16Ieee.AlignmentBorder, mc.AlignmentFloat16Ieee.AlignmentBorderSet, mc.AlignmentFloat16Ieee.AlignmentBorder, 2)
+	case Float32Ieee:
+		return pickAlign(rl.AlignmentFloat32Ieee.AlignmentBorderSet, rl.AlignmentFloat32Ieee.AlignmentBorder, mc.AlignmentFloat32Ieee.AlignmentBorderSet, mc.AlignmentFloat32Ieee.AlignmentBorder, 4)
+	case Float64Ieee:
+		return pickAlign(rl.AlignmentFloat64Ieee.AlignmentBorderSet, rl.AlignmentFloat64Ieee.AlignmentBorder, mc.AlignmentFloat64Ieee.AlignmentBorderSet, mc.AlignmentFloat64Ieee.AlignmentBorder, 8)
+	}
+	return 1
+}
+
+func (r *memReader) align(dt DataTypeEnum) {
+	a := r.alignment(dt)
+	if a > 1 && r.pos%a != 0 {
+		r.pos += a - r.pos%a
+	}
+}
+
+// reorder brings the bytes of a multi byte value into big endian order.
+func reorder(b []byte, order ByteOrderEnum) []byte {
+	n := len(b)
+	out := make([]byte, n)
+	switch order {
+	case MsbFirst, LittleEndian: // Motorola (LITTLE_ENDIAN is the deprecated alias, see spec)
+		copy(out, b)
+	case MsbFirstMswLast: // big endian words, little endian word order
+		for w := 0; w < n/2; w++ {
+			copy(out[(n/2-1-w)*2:], b[w*2:w*2+2])
+		}
+		if n == 1 {
+			out[0] = b[0]
+		}
+	case MsbLastMswFirst: // little endian words, big endian word order
+		for w := 0; w < n/2; w++ {
+			out[w*2], out[w*2+1] = b[w*2+1], b[w*2]
+		}
+		if n == 1 {
+			out[0] = b[0]
+		}
+	default: // MSB_LAST (Intel), BIG_ENDIAN alias, or unset
+		for i := 0; i < n; i++ {
+			out[i] = b[n-1-i]
+		}
+	}
+	return out
+}
+
+func decodeValue(b []byte, dt DataTypeEnum, order ByteOrderEnum) (float64, error) {
+	be := reorder(b, order)
+	switch dt {
+	case UBYTE:
+		return float64(be[0]), nil
+	case SBYTE:
+		return float64(int8(be[0])), nil
+	case UWORD:
+		return float64(binary.BigEndian.Uint16(be)), nil
+	case SWORD:
+		return float64(int16(binary.BigEndian.Uint16(be))), nil
+	case ULONG:
+		return float64(binary.BigEndian.Uint32(be)), nil
+	case SLONG:
+		return float64(int32(binary.BigEndian.Uint32(be))), nil
+	case AUint64:
+		return float64(binary.BigEndian.Uint64(be)), nil
+	case AInt64:
+		return float64(int64(binary.BigEndian.Uint64(be))), nil
+	case Float16Ieee:
+		return float16ToFloat64(binary.BigEndian.Uint16(be)), nil
+	case Float32Ieee:
+		return float64(math.Float32frombits(binary.BigEndian.Uint32(be))), nil
+	case Float64Ieee:
+		return math.Float64frombits(binary.BigEndian.Uint64(be)), nil
+	}
+	return 0, fmt.Errorf("unsupported datatype %q", dt)
+}
+
+func float16ToFloat64(h uint16) float64 {
+	sign := 1.0
+	if h&0x8000 != 0 {
+		sign = -1
+	}
+	exp := int((h >> 10) & 0x1f)
+	frac := float64(h & 0x3ff)
+	switch exp {
+	case 0:
+		return sign * math.Ldexp(frac, -24)
+	case 31:
+		if frac == 0 {
+			return sign * math.Inf(1)
+		}
+		return math.NaN()
+	}
+	return sign * math.Ldexp(1+frac/1024, exp-15)
+}
+
+func (r *memReader) read(dt DataTypeEnum) (float64, error) {
+	size := DataTypeSize(dt)
+	if size == 0 {
+		return 0, fmt.Errorf("unsupported datatype %q", dt)
+	}
+	r.align(dt)
+	b, err := r.mem.ReadBytes(r.pos, size)
+	if err != nil {
+		return 0, err
+	}
+	r.pos += size
+	return decodeValue(b, dt, r.order)
+}
+
+func (r *memReader) readN(dt DataTypeEnum, n int) ([]float64, error) {
+	out := make([]float64, n)
+	for i := range out {
+		v, err := r.read(dt)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+// readIndirect follows a PBYTE/PWORD/PLONG/PLONGLONG pointer stored at the current position.
+func (r *memReader) readPointer(at AddrTypeEnum) (uint32, error) {
+	var dt DataTypeEnum
+	switch at {
+	case PBYTE:
+		dt = UBYTE
+	case PWORD:
+		dt = UWORD
+	case PLONG:
+		dt = ULONG
+	case PLONGLONG:
+		dt = AUint64
+	default:
+		return 0, fmt.Errorf("unsupported address type %q", at)
+	}
+	v, err := r.read(dt)
+	return uint32(v), err
+}
+
+// readBlock reads n values either directly at the current position or via pointer.
+func (r *memReader) readBlock(dt DataTypeEnum, n int, at AddrTypeEnum) ([]float64, error) {
+	if at == DIRECT || at == undefinedAddrtype {
+		return r.readN(dt, n)
+	}
+	target, err := r.readPointer(at)
+	if err != nil {
+		return nil, err
+	}
+	sub := *r
+	sub.pos = target
+	return sub.readN(dt, n)
+}
+
+func parseAddress(s string) (uint32, error) {
+	v, err := strconv.ParseUint(strings.TrimSpace(s), 0, 32)
+	return uint32(v), err
+}
+
+func (m *Module) byteOrder(local ByteOrder) ByteOrderEnum {
+	if local.ByteOrderSet {
+		return local.ByteOrder
+	}
+	if m.ModCommon.ByteOrder.ByteOrderSet {
+		return m.ModCommon.ByteOrder.ByteOrder
+	}
+	return MsbLast
+}
+
+// ---------------------------------------------------------------------------
+// record layout walk
+
+type layoutResult struct {
+	noAxis   [5]int // -1 when not stored in memory
+	axisRaw  [5][]float64
+	axisDecr [5]bool
+	offset   [5]*float64
+	shift    [5]*float64
+	dist     [5]*float64
+	rescale  [][2]float64
+	fncRaw   []float64 // logical order, X fastest
+	dims     []int
+	ident    *float64
+	fncFound bool
+}
+
+// walk decodes a record layout starting at addr.
+// axisCount returns the number of axis points of dimension d that is known
+// without reading the record (COM_AXIS, FIX_AXIS, ...), or -1.
+// maxPts is the maximum number of axis points per dimension.
+func (m *Module) walk(rl *RecordLayout, mem Memory, addr uint32, order ByteOrderEnum, ndims int,
+	axisCount func(d int) int, maxPts [5]int, valBlkDims []int) (*layoutResult, error) {
+
+	el, err := rl.elements()
+	if err != nil {
+		return nil, err
+	}
+	r := &memReader{m: m, mem: mem, rl: rl, order: order, pos: addr}
+	res := &layoutResult{}
+	for d := range res.noAxis {
+		res.noAxis[d] = -1
+	}
+	static := rl.StaticRecordLayout.valueSet && rl.StaticRecordLayout.value
+	actual := func(d int) int {
+		if res.noAxis[d] >= 0 {
+			return res.noAxis[d]
+		}
+		if n := axisCount(d); n >= 0 {
+			return n
+		}
+		if n, ok := rl.fixNoAxisPts(d); ok {
+			return n
+		}
+		return maxPts[d]
+	}
+	stored := func(d int) int {
+		if static {
+			if n, ok := rl.fixNoAxisPts(d); ok {
+				return n
+			}
+			if maxPts[d] > 0 {
+				return maxPts[d]
+			}
+		}
+		return actual(d)
+	}
+	var fncIndexMode indexModeEnum = rl.FncValues.IndexMode
+	alternate := fncIndexMode == AlternateWithX || fncIndexMode == AlternateWithY || fncIndexMode == AlternateCurves
+
+	for _, e := range el {
+		switch e.kind {
+		case rlNoAxisPts:
+			v, err := r.read(e.datatype)
+			if err != nil {
+				return nil, err
+			}
+			res.noAxis[e.dim] = int(v)
+			if maxPts[e.dim] > 0 && int(v) > maxPts[e.dim] {
+				return nil, fmt.Errorf("NO_AXIS_PTS_%s = %d exceeds maximum %d", axisSuffix[e.dim], int(v), maxPts[e.dim])
+			}
+		case rlNoRescale:
+			v, err := r.read(e.datatype)
+			if err != nil {
+				return nil, err
+			}
+			res.noAxis[0] = int(v) // number of rescale pairs, used by AXIS_RESCALE_X
+		case rlAxisPts:
+			if alternate && e.dim <= 1 {
+				continue // read together with FNC_VALUES
+			}
+			n, s := actual(e.dim), stored(e.dim)
+			vals, err := r.readBlock(e.datatype, s, e.addr)
+			if err != nil {
+				return nil, err
+			}
+			vals = vals[:n]
+			if e.decr {
+				reverse(vals)
+			}
+			res.axisRaw[e.dim] = vals
+			res.axisDecr[e.dim] = e.decr
+		case rlAxisRescale:
+			n := res.noAxis[0]
+			if n < 0 {
+				n = e.maxPairs
+			}
+			s := n
+			if static && e.maxPairs > 0 {
+				s = e.maxPairs
+			}
+			vals, err := r.readBlock(e.datatype, 2*s, e.addr)
+			if err != nil {
+				return nil, err
+			}
+			pairs := make([][2]float64, n)
+			for i := 0; i < n; i++ {
+				pairs[i] = [2]float64{vals[2*i], vals[2*i+1]}
+			}
+			if e.decr {
+				for i, j := 0, n-1; i < j; i, j = i+1, j-1 {
+					pairs[i], pairs[j] = pairs[j], pairs[i]
+				}
+			}
+			res.rescale = pairs
+			res.noAxis[0] = -1
+		case rlOffset, rlShiftOp, rlDistOp:
+			v, err := r.read(e.datatype)
+			if err != nil {
+				return nil, err
+			}
+			switch e.kind {
+			case rlOffset:
+				res.offset[e.dim] = &v
+			case rlShiftOp:
+				res.shift[e.dim] = &v
+			default:
+				res.dist[e.dim] = &v
+			}
+		case rlIdentification:
+			v, err := r.read(e.datatype)
+			if err != nil {
+				return nil, err
+			}
+			res.ident = &v
+		case rlRipAddrW, rlRipAddr, rlSrcAddr:
+			if _, err := r.read(e.datatype); err != nil {
+				return nil, err
+			}
+		case rlReserved:
+			r.pos += e.size
+		case rlFncValues:
+			res.fncFound = true
+			var act, sto []int
+			if valBlkDims != nil {
+				act, sto = valBlkDims, valBlkDims
+			} else {
+				for d := 0; d < ndims; d++ {
+					act = append(act, actual(d))
+					sto = append(sto, stored(d))
+				}
+			}
+			res.dims = act
+			if alternate {
+				if err := m.readAlternate(r, rl, e, act, res); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			total := 1
+			for _, s := range sto {
+				total *= s
+			}
+			vals, err := r.readBlock(e.datatype, total, e.addr)
+			if err != nil {
+				return nil, err
+			}
+			res.fncRaw = reorderFnc(vals, act, sto, fncIndexMode == ColumnDir)
+		}
+	}
+	return res, nil
+}
+
+func reverse(v []float64) {
+	for i, j := 0, len(v)-1; i < j; i, j = i+1, j-1 {
+		v[i], v[j] = v[j], v[i]
+	}
+}
+
+// reorderFnc maps the stored values (dims sto, ROW_DIR: X fastest, COLUMN_DIR: Y fastest
+// then X, then Z, Z4, Z5) to the logical order (X fastest) with the actual dims act.
+func reorderFnc(vals []float64, act, sto []int, columnDir bool) []float64 {
+	total := 1
+	for _, a := range act {
+		total *= a
+	}
+	out := make([]float64, 0, total)
+	idx := make([]int, len(act))
+	for k := 0; k < total; k++ {
+		// logical index -> idx (X fastest)
+		rem := k
+		for d := range act {
+			idx[d] = rem % act[d]
+			rem /= act[d]
+		}
+		// memory offset
+		off, stride := 0, 1
+		order := make([]int, len(act))
+		for d := range order {
+			order[d] = d
+		}
+		if columnDir && len(act) >= 2 {
+			order[0], order[1] = 1, 0
+		}
+		for _, d := range order {
+			off += idx[d] * stride
+			stride *= sto[d]
+		}
+		out = append(out, vals[off])
+	}
+	return out
+}
+
+// readAlternate handles FNC_VALUES with ALTERNATE_WITH_X / _WITH_Y for curves and maps.
+func (m *Module) readAlternate(r *memReader, rl *RecordLayout, e rlElement, act []int, res *layoutResult) error {
+	mode := rl.FncValues.IndexMode
+	if mode == AlternateCurves {
+		return errors.New("FNC_VALUES ALTERNATE_CURVES is not supported")
+	}
+	axisDim := 0
+	if mode == AlternateWithY {
+		axisDim = 1
+	}
+	if axisDim >= len(act) {
+		return fmt.Errorf("FNC_VALUES %s not applicable to %d-dimensional object", mode, len(act))
+	}
+	var axDT DataTypeEnum
+	var axFirst, axDecr bool
+	if axisDim == 0 {
+		axDT, axFirst, axDecr = rl.AxisPtsX.Datatype, rl.AxisPtsX.Position < rl.FncValues.Position, rl.AxisPtsX.IndexIncr == indexDecr
+	} else {
+		axDT, axFirst, axDecr = rl.AxisPtsY.Datatype, rl.AxisPtsY.Position < rl.FncValues.Position, rl.AxisPtsY.IndexIncr == indexDecr
+	}
+	nAx := act[axisDim]
+	inner := 1 // values per axis point
+	if len(act) == 2 {
+		inner = act[1-axisDim]
+	}
+	axis := make([]float64, nAx)
+	block := make([][]float64, nAx)
+	for i := 0; i < nAx; i++ {
+		readAx := func() error {
+			v, err := r.read(axDT)
+			axis[i] = v
+			return err
+		}
+		if axFirst {
+			if err := readAx(); err != nil {
+				return err
+			}
+		}
+		vals, err := r.readN(e.datatype, inner)
+		if err != nil {
+			return err
+		}
+		block[i] = vals
+		if !axFirst {
+			if err := readAx(); err != nil {
+				return err
+			}
+		}
+	}
+	if axDecr {
+		reverse(axis)
+		for i, j := 0, nAx-1; i < j; i, j = i+1, j-1 {
+			block[i], block[j] = block[j], block[i]
+		}
+	}
+	res.axisRaw[axisDim] = axis
+	out := make([]float64, 0, nAx*inner)
+	if len(act) == 1 {
+		for i := 0; i < nAx; i++ {
+			out = append(out, block[i][0])
+		}
+	} else if axisDim == 0 { // block[x][y] → X fastest
+		for y := 0; y < inner; y++ {
+			for x := 0; x < nAx; x++ {
+				out = append(out, block[x][y])
+			}
+		}
+	} else { // block[y][x]
+		for y := 0; y < nAx; y++ {
+			out = append(out, block[y]...)
+		}
+	}
+	res.fncRaw = out
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// public API
+
+func dimsOf(t TypeEnum) int {
+	switch t {
+	case Curve:
+		return 1
+	case Map:
+		return 2
+	case Cuboid:
+		return 3
+	case Cube4:
+		return 4
+	case Cube5:
+		return 5
+	}
+	return 0
+}
+
+// ReadValues decodes a CHARACTERISTIC, AXIS_PTS or BLOB by name.
+func (m *Module) ReadValues(name string, mem Memory) (CalibrationValues, error) {
+	if _, ok := m.Characteristics[name]; ok {
+		return m.ReadCharacteristic(name, mem)
+	}
+	if _, ok := m.AxisPts[name]; ok {
+		return m.ReadAxisPts(name, mem)
+	}
+	if _, ok := m.blobs[name]; ok {
+		return m.ReadBlob(name, mem)
+	}
+	return CalibrationValues{}, fmt.Errorf("no CHARACTERISTIC, AXIS_PTS or BLOB named %q", name)
+}
+
+// CalibrationObjectNames lists all CHARACTERISTIC, AXIS_PTS and BLOB identifiers (sorted).
+func (m *Module) CalibrationObjectNames() []string {
+	names := make([]string, 0, len(m.Characteristics)+len(m.AxisPts)+len(m.blobs))
+	for n := range m.Characteristics {
+		names = append(names, n)
+	}
+	for n := range m.AxisPts {
+		names = append(names, n)
+	}
+	for n := range m.blobs {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// ReadBlob reads the raw bytes of a BLOB.
+func (m *Module) ReadBlob(name string, mem Memory) (CalibrationValues, error) {
+	b := m.blobs[name]
+	addr, err := parseAddress(b.address)
+	if err != nil {
+		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
+	}
+	if b.addressTypeSet && b.addressType != DIRECT {
+		r := &memReader{m: m, mem: mem, order: m.byteOrder(ByteOrder{}), pos: addr}
+		if addr, err = r.readPointer(b.addressType); err != nil {
+			return CalibrationValues{}, err
+		}
+	}
+	data, err := mem.ReadBytes(addr, b.size)
+	if err != nil {
+		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
+	}
+	return CalibrationValues{Name: name, Kind: "BLOB", Dims: []int{int(b.size)}, Bytes: data}, nil
+}
+
+// ReadAxisPts decodes an AXIS_PTS object (common axis or rescale axis).
+func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error) {
+	ap, ok := m.AxisPts[name]
+	if !ok {
+		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %q not found", name)
+	}
+	rl, ok := m.RecordLayouts[ap.depositIdent]
+	if !ok {
+		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: record layout %q not found", name, ap.depositIdent)
+	}
+	addr, err := parseAddress(ap.address)
+	if err != nil {
+		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
+	}
+	maxPts := [5]int{int(ap.maxAxisPoints)}
+	res, err := m.walk(&rl, mem, addr, m.byteOrder(ap.byteOrder), 0, func(int) int { return -1 }, maxPts, nil)
+	if err != nil {
+		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
+	}
+	cv := CalibrationValues{Name: name, Kind: "AXIS_PTS"}
+	if res.rescale != nil {
+		cv.RescalePairs = res.rescale
+		for _, p := range res.rescale {
+			ph, _, _, err := m.ConvertToPhys(ap.conversion, p[0])
+			if err != nil {
+				return cv, err
+			}
+			cv.Raw = append(cv.Raw, p[0], p[1])
+			cv.Phys = append(cv.Phys, ph, p[1])
+		}
+		cv.Dims = []int{len(res.rescale), 2}
+		return cv, nil
+	}
+	cv.Raw = res.axisRaw[0]
+	cv.Dims = []int{len(cv.Raw)}
+	cv.decreasing = res.axisDecr[0]
+	cv.Format, cv.Unit = m.displayFormat(ap.format, ap.conversion)
+	if ap.deposit.modeSet && ap.deposit.mode == Difference {
+		cv.Raw = undoDifference(cv.Raw)
+	}
+	cv.Phys, cv.Text, err = m.convertAll(ap.conversion, cv.Raw)
+	return cv, err
+}
+
+// undoDifference converts axis points deposited as differences (DEPOSIT DIFFERENCE) to absolute values.
+func undoDifference(v []float64) []float64 {
+	out := make([]float64, len(v))
+	acc := 0.0
+	for i, x := range v {
+		if i == 0 {
+			acc = x
+		} else {
+			acc += x
+		}
+		out[i] = acc
+	}
+	return out
+}
+
+func (m *Module) convertAll(cm string, raw []float64) ([]float64, []string, error) {
+	phys := make([]float64, len(raw))
+	var text []string
+	for i, v := range raw {
+		p, t, isText, err := m.ConvertToPhys(cm, v)
+		if err != nil {
+			return nil, nil, err
+		}
+		phys[i] = p
+		if isText {
+			if text == nil {
+				text = make([]string, len(raw))
+			}
+			text[i] = t
+		}
+	}
+	return phys, text, nil
+}
+
+func applyBitMask(raw []float64, mask string) error {
+	mk, err := strconv.ParseUint(strings.TrimSpace(mask), 0, 64)
+	if err != nil {
+		return fmt.Errorf("invalid BIT_MASK %q", mask)
+	}
+	if mk == 0 {
+		return nil
+	}
+	shift := uint(0)
+	for (mk>>shift)&1 == 0 {
+		shift++
+	}
+	for i, v := range raw {
+		raw[i] = float64((uint64(int64(v)) & mk) >> shift)
+	}
+	return nil
+}
+
+// ReadCharacteristic decodes a CHARACTERISTIC including its axes.
+func (m *Module) ReadCharacteristic(name string, mem Memory) (CalibrationValues, error) {
+	return m.readCharacteristic(name, mem, 0)
+}
+
+func (m *Module) readCharacteristic(name string, mem Memory, depth int) (CalibrationValues, error) {
+	c, ok := m.Characteristics[name]
+	if !ok {
+		return CalibrationValues{}, fmt.Errorf("CHARACTERISTIC %q not found", name)
+	}
+	if depth > 8 {
+		return CalibrationValues{}, fmt.Errorf("CHARACTERISTIC %s: reference depth exceeded", name)
+	}
+	cv := CalibrationValues{Name: name, Kind: string(c.Type)}
+	if len(c.virtualCharacteristic) > 0 && c.virtualCharacteristic[0].formulaSet {
+		return m.evalVirtual(c, mem, depth)
+	}
+	rl, ok := m.RecordLayouts[c.Deposit]
+	if !ok {
+		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %q not found", name, c.Deposit)
+	}
+	addr, err := parseAddress(c.Address)
+	if err != nil {
+		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+	}
+	order := m.byteOrder(c.byteOrder)
+
+	if c.Type == ASCII {
+		n := int(c.number.number)
+		if c.MatrixDim.DimX > 0 {
+			n = int(c.MatrixDim.DimX)
+			if c.MatrixDim.DimY > 0 {
+				n *= int(c.MatrixDim.DimY)
+			}
+		}
+		b, err := mem.ReadBytes(addr, uint32(n))
+		if err != nil {
+			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+		}
+		if i := strings.IndexByte(string(b), 0); i >= 0 {
+			b = b[:i]
+		}
+		cv.String, cv.Bytes, cv.Dims = string(b), b, []int{n}
+		return cv, nil
+	}
+
+	ndims := dimsOf(c.Type)
+	var valBlk []int
+	switch c.Type {
+	case Value:
+		valBlk = []int{1}
+	case ValBlk:
+		md := c.MatrixDim
+		for _, d := range []uint16{md.DimX, md.DimY, md.DimZ, md.Dim4, md.Dim5} {
+			if d > 1 || d == 1 && len(valBlk) == 0 {
+				valBlk = append(valBlk, int(d))
+			}
+		}
+		if len(valBlk) == 0 && c.number.numberSet {
+			valBlk = []int{int(c.number.number)}
+		}
+		if len(valBlk) == 0 {
+			return cv, fmt.Errorf("CHARACTERISTIC %s: VAL_BLK without MATRIX_DIM/NUMBER", name)
+		}
+	}
+	if len(c.axisDescr) < ndims {
+		return cv, fmt.Errorf("CHARACTERISTIC %s: %d AXIS_DESCR for %s", name, len(c.axisDescr), c.Type)
+	}
+
+	// resolve axes whose number of points does not come from this record
+	axes := make([]AxisValues, ndims)
+	known := [5]int{-1, -1, -1, -1, -1}
+	var comDecr [5]bool
+	var maxPts [5]int
+	for d := 0; d < ndims; d++ {
+		ad := &c.axisDescr[d]
+		maxPts[d] = int(ad.maxAxisPoints)
+		axes[d].Attribute = string(ad.attribute)
+		switch ad.attribute {
+		case comAxis:
+			ref := ad.axisPtsRef.axisPoints
+			ax, err := m.ReadAxisPts(ref, mem)
+			if err != nil {
+				return cv, fmt.Errorf("CHARACTERISTIC %s: COM_AXIS: %w", name, err)
+			}
+			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Raw: ax.Raw, Phys: ax.Phys, Text: ax.Text}
+			known[d] = len(ax.Raw)
+			comDecr[d] = ax.decreasing
+		case curveAxis:
+			ref := ad.curveAxisRef.curveAxis
+			cu, err := m.readCharacteristic(ref, mem, depth+1)
+			if err != nil {
+				return cv, fmt.Errorf("CHARACTERISTIC %s: CURVE_AXIS: %w", name, err)
+			}
+			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Phys: cu.Phys, Text: cu.Text}
+			known[d] = len(cu.Phys)
+		case fixAxis:
+			if raw := fixAxisPoints(ad); raw != nil {
+				axes[d].Raw = raw
+				known[d] = len(raw)
+			}
+		case resAxis:
+			axes[d].Ref = ad.axisPtsRef.axisPoints
+		}
+	}
+
+	res, err := m.walk(&rl, mem, addr, order, ndims, func(d int) int { return known[d] }, maxPts, valBlk)
+	if err != nil {
+		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+	}
+	if !res.fncFound {
+		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %s has no FNC_VALUES", name, rl.Name)
+	}
+	cv.Dims, cv.Raw = res.dims, res.fncRaw
+	// Axis points deposited with decreasing index imply that the function
+	// values are deposited in decreasing order along that axis as well.
+	for d := 0; d < ndims; d++ {
+		if res.axisDecr[d] || comDecr[d] {
+			cv.Raw = reverseAlong(cv.Raw, cv.Dims, d)
+		}
+	}
+	cv.Format, cv.Unit = m.displayFormat(c.format, c.conversion)
+	if c.bitMask.maskSet {
+		if err := applyBitMask(cv.Raw, c.bitMask.mask); err != nil {
+			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+		}
+	}
+	if cv.Phys, cv.Text, err = m.convertAll(c.conversion, cv.Raw); err != nil {
+		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+	}
+
+	for d := 0; d < ndims; d++ {
+		ad := &c.axisDescr[d]
+		ax := &axes[d]
+		switch ad.attribute {
+		case stdAxis:
+			ax.Raw = res.axisRaw[d]
+			if ad.deposit.modeSet && ad.deposit.mode == Difference {
+				ax.Raw = undoDifference(ax.Raw)
+			}
+		case fixAxis:
+			if ax.Raw == nil {
+				n := res.dims[d]
+				off := 0.0
+				if res.offset[d] != nil {
+					off = *res.offset[d]
+				}
+				switch {
+				case res.dist[d] != nil:
+					ax.Raw = linspace(off, *res.dist[d], n)
+				case res.shift[d] != nil:
+					ax.Raw = linspace(off, math.Pow(2, *res.shift[d]), n)
+				default:
+					return cv, fmt.Errorf("CHARACTERISTIC %s: FIX_AXIS %s without parameters", name, axisSuffix[d])
+				}
+			}
+		case resAxis:
+			ap, err := m.ReadAxisPts(ax.Ref, mem)
+			if err != nil {
+				return cv, fmt.Errorf("CHARACTERISTIC %s: RES_AXIS: %w", name, err)
+			}
+			ax.Raw = rescaleAxis(ap.RescalePairs, res.dims[d])
+		case comAxis, curveAxis:
+			continue
+		}
+		if ax.Phys, ax.Text, err = m.convertAll(ad.conversion, ax.Raw); err != nil {
+			return cv, fmt.Errorf("CHARACTERISTIC %s: axis %s: %w", name, axisSuffix[d], err)
+		}
+	}
+	cv.Axes = axes
+	return cv, nil
+}
+
+// reverseAlong reverses a flattened (X fastest) array along dimension d.
+func reverseAlong(v []float64, dims []int, d int) []float64 {
+	out := make([]float64, len(v))
+	stride := 1
+	for i := 0; i < d; i++ {
+		stride *= dims[i]
+	}
+	n := dims[d]
+	for k := range v {
+		i := (k / stride) % n
+		j := k + (n-1-2*i)*stride
+		out[j] = v[k]
+	}
+	return out
+}
+
+func (m *Module) displayFormat(f format, conversion string) (string, string) {
+	cm, ok := m.CompuMethods[conversion]
+	fs := ""
+	unit := ""
+	if ok {
+		fs, unit = cm.Format, strings.Trim(cm.Unit, "\"")
+	}
+	if f.formatStringSet {
+		fs = f.formatString
+	}
+	return strings.Trim(fs, "\""), unit
+}
+
+func linspace(off, step float64, n int) []float64 {
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = off + float64(i)*step
+	}
+	return out
+}
+
+func fixAxisPoints(ad *axisDescr) []float64 {
+	switch {
+	case ad.fixAxisParDist.distanceSet:
+		return linspace(float64(ad.fixAxisParDist.offset), float64(ad.fixAxisParDist.distance), int(ad.fixAxisParDist.numberapo))
+	case ad.fixAxisPar.shiftSet:
+		return linspace(float64(ad.fixAxisPar.offset), math.Pow(2, float64(ad.fixAxisPar.shift)), int(ad.fixAxisPar.numberapo))
+	case len(ad.fixAxisParList) > 0 && ad.fixAxisParList[0].axisPtsValueSet:
+		return append([]float64(nil), ad.fixAxisParList[0].axisPtsValue...)
+	}
+	return nil
+}
+
+// rescaleAxis computes n axis points from rescale pairs (axis_i, virtual_i)
+// following the algorithm in the AXIS_RESCALE_X description.
+func rescaleAxis(pairs [][2]float64, n int) []float64 {
+	if len(pairs) == 0 || n <= 0 {
+		return nil
+	}
+	if n == 1 {
+		return []float64{pairs[0][0]}
+	}
+	first, last := pairs[0][1], pairs[len(pairs)-1][1]
+	D := (last - first + 1) / float64(n-1)
+	out := make([]float64, n)
+	for k := 0; k < n; k++ {
+		v := first + float64(k)*D
+		switch {
+		case k == 0:
+			out[k] = pairs[0][0]
+		case k == n-1:
+			out[k] = pairs[len(pairs)-1][0]
+		default:
+			for i := 0; i < len(pairs)-1; i++ {
+				a0, v0 := pairs[i][0], pairs[i][1]
+				a1, v1 := pairs[i+1][0], pairs[i+1][1]
+				if v >= v0 && (v < v1 || i == len(pairs)-2) {
+					out[k] = a0 + (v-v0)*(a1-a0)/(v1-v0)
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+func (m *Module) evalVirtual(c Characteristic, mem Memory, depth int) (CalibrationValues, error) {
+	vc := c.virtualCharacteristic[0]
+	env := &FormulaEnv{Vars: map[string][]float64{}, SystemConstants: m.ModPar.SystemConstants}
+	n := 1
+	var dims []int
+	var axes []AxisValues
+	for i, ref := range vc.characteristic {
+		in, err := m.readCharacteristic(ref, mem, depth+1)
+		if err != nil {
+			return CalibrationValues{}, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
+		}
+		env.Vars["X"+strconv.Itoa(i+1)] = in.Phys
+		if len(in.Phys) > n {
+			n, dims, axes = len(in.Phys), in.Dims, in.Axes
+		}
+	}
+	if dims == nil {
+		dims = []int{1}
+	}
+	cv := CalibrationValues{Name: c.Name, Kind: string(c.Type), Dims: dims, Axes: axes, Phys: make([]float64, n)}
+	for k := 0; k < n; k++ {
+		env.Index = k
+		v, err := EvalFormula(vc.formula, env)
+		if err != nil {
+			return cv, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
+		}
+		cv.Phys[k] = v
+	}
+	return cv, nil
+}

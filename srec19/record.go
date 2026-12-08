@@ -1,8 +1,8 @@
 package srec19
 
 import (
-	"encoding/binary"
 	"errors"
+	"strings"
 	"sync"
 )
 
@@ -23,23 +23,45 @@ type record struct {
 	checksum string
 }
 
+// addressLength returns the number of address bytes of a Motorola S-record type.
+func addressLength(recordType string) int {
+	switch recordType {
+	case "0", "1", "5", "9":
+		return 2
+	case "2", "6", "8":
+		return 3
+	case "3", "7":
+		return 4
+	}
+	return 0
+}
+
 // parseRecord takes a line as string and fills the respective fields in the record struct.
+// S1, S2 and S3 data records are supported; header (S0), count (S5/S6) and
+// termination (S7-S9) records are parsed as well so that their checksum can be
+// validated, but carry no data for the memory image.
 func parseRecord(line string) (*record, error) {
 	r := record{}
-	r.recordType = line[1:2]
-	if line[0] == beginLineToken[0] && r.recordType == "3" && len(line) >= 12 {
-		r.byteCount = line[2:4]
-		r.addressField = line[4:12]
-		for i := 12; i < len(line)-3; i += 2 {
-			r.data = append(r.data, line[i:i+2])
-		}
-		r.checksum = line[len(line)-2:]
-		return &r, nil
-	} else {
-		err := errors.New("entry has no begin line symbol or is too short")
-		return &r, err
+	line = strings.TrimSpace(line)
+	if len(line) < 4 || line[0] != beginLineToken[0] {
+		return &r, errors.New("entry has no begin line symbol or is too short")
 	}
-
+	r.recordType = line[1:2]
+	al := addressLength(r.recordType)
+	if al == 0 {
+		return &r, errors.New("unknown S-record type S" + r.recordType)
+	}
+	addrEnd := 4 + 2*al
+	if len(line) < addrEnd+2 || len(line)%2 != 0 {
+		return &r, errors.New("S-record too short or of odd length")
+	}
+	r.byteCount = line[2:4]
+	r.addressField = line[4:addrEnd]
+	for i := addrEnd; i < len(line)-2; i += 2 {
+		r.data = append(r.data, line[i:i+2])
+	}
+	r.checksum = line[len(line)-2:]
+	return &r, nil
 }
 
 // validateChecksumsRoutine calls the validateChecksum Method for each record
@@ -72,30 +94,14 @@ func (r *record) validateChecksum() (bool, error) {
 	}
 	//and add to sum
 	sum = sum + buf
-	//convert first byte of line address to uint8
-	buf, err = hexToByte(r.addressField[0:2])
-	if err != nil {
-		return false, err
+	//add every byte of the address field
+	for i := 0; i+2 <= len(r.addressField); i += 2 {
+		buf, err = hexToByte(r.addressField[i : i+2])
+		if err != nil {
+			return false, err
+		}
+		sum = sum + buf
 	}
-	sum = sum + buf
-	//convert second byte of line address to uint8
-	buf, err = hexToByte(r.addressField[2:4])
-	if err != nil {
-		return false, err
-	}
-	sum = sum + buf
-	//convert second byte of line address to uint8
-	buf, err = hexToByte(r.addressField[4:6])
-	if err != nil {
-		return false, err
-	}
-	sum = sum + buf
-	//convert second byte of line address to uint8
-	buf, err = hexToByte(r.addressField[6:8])
-	if err != nil {
-		return false, err
-	}
-	sum = sum + buf
 	//convert every data byte
 	for _, d := range r.data {
 		buf, err = hexToByte(d)
@@ -123,7 +129,7 @@ func calcDataRoutine(c chan []dataByte, recs []*record) {
 	var ds []dataByte
 	var err error
 	for _, r := range recs {
-		if r.recordType == dataRecordToken {
+		if r.recordType == "1" || r.recordType == "2" || r.recordType == "3" {
 			d, err = r.calcDataEntries()
 			if err != nil {
 				c <- []dataByte{}
@@ -143,22 +149,21 @@ func (r *record) calcDataEntries() ([]dataByte, error) {
 	var bs []byte
 	var lineAddress uint32
 
+	bs, err = hexToByteSlice(r.addressField)
+	if err != nil {
+		return dataBytes, err
+	}
+	for _, b := range bs {
+		lineAddress = lineAddress<<8 | uint32(b)
+	}
 	for i, s := range r.data {
 		//convert hexString to byte
 		val, err = hexToByte(s)
 		if err != nil {
 			return dataBytes, err
 		}
-		//add index position to the address of the line to get the individual byte position
-		bs, err = hexToByteSlice(r.addressField)
-		if err != nil {
-			return dataBytes, err
-		}
-		//convert bytes to uint32, add index-value
-		lineAddress = binary.BigEndian.Uint32(bs)
-		lineAddress = lineAddress + uint32(i)
 		//construct data with final uint32 address and a byte as value
-		dataBytes = append(dataBytes, dataByte{address: lineAddress, value: val})
+		dataBytes = append(dataBytes, dataByte{address: lineAddress + uint32(i), value: val})
 	}
 	return dataBytes, nil
 }

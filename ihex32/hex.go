@@ -240,13 +240,13 @@ func ParseFromFile(filepath string) (map[uint32]byte, error) {
 // parseRecordRoutine calls the parseRecord method for each line given and return them via a channel.
 func parseRecordRoutine(c chan []*record, lines []string) {
 	var recs []*record
-forLoop:
 	for _, l := range lines {
 		if len(l) >= 11 {
 			r, err := parseRecord(l)
 			if err != nil {
-				log.Err(err)
-				break forLoop
+				// skip malformed lines instead of silently dropping the rest of the chunk
+				log.Warn().Err(err).Str("line", l).Msg("skipping invalid hex record")
+				continue
 			}
 			recs = append(recs, r)
 		}

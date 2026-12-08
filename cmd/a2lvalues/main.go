@@ -1,0 +1,67 @@
+// Command a2lvalues decodes all calibration objects of an A2L/HEX (or S19) pair
+// and prints them as JSON.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"sort"
+	"time"
+
+	cr "github.com/asap2Go/calibrationReader"
+)
+
+type out struct {
+	Values  any               `json:"values"`
+	Errors  map[string]string `json:"errors"`
+	ParseMs float64           `json:"parse_ms"`
+	ReadMs  float64           `json:"read_ms"`
+}
+
+func main() {
+	a2lPath := flag.String("a2l", "", "A2L file")
+	dataPath := flag.String("data", "", "Intel HEX or S19 file")
+	only := flag.String("name", "", "decode only this object")
+	flag.Parse()
+	if *a2lPath == "" || *dataPath == "" {
+		flag.Usage()
+		os.Exit(2)
+	}
+	t0 := time.Now()
+	cd, err := cr.ReadCalibration(*a2lPath, *dataPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	t1 := time.Now()
+	o := out{Errors: map[string]string{}}
+	if *only != "" {
+		v, err := cd.ReadValues(*only)
+		if err != nil {
+			o.Errors[*only] = err.Error()
+		}
+		o.Values = v
+	} else {
+		vals, errs := cd.ReadAllValues()
+		keys := make([]string, 0, len(errs))
+		for k := range errs {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			o.Errors[k] = errs[k].Error()
+		}
+		o.Values = vals
+	}
+	t2 := time.Now()
+	o.ParseMs = float64(t1.Sub(t0).Microseconds()) / 1000
+	o.ReadMs = float64(t2.Sub(t1).Microseconds()) / 1000
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(o); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
