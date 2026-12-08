@@ -550,6 +550,9 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 		res.noAxis[d] = -1
 	}
 	static := rl.StaticRecordLayout.valueSet && rl.StaticRecordLayout.value
+	// STATIC_ADDRESS_OFFSETS: every element keeps the offset it has with the
+	// maximum number of axis points, but FNC_VALUES are stored compactly
+	staticOffsets := rl.StaticAddressOffsets.valueSet && rl.StaticAddressOffsets.value
 	actual := func(d int) int {
 		if res.noAxis[d] >= 0 {
 			return res.noAxis[d]
@@ -563,7 +566,7 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 		return maxPts[d]
 	}
 	stored := func(d int) int {
-		if static {
+		if static || staticOffsets {
 			if n, ok := rl.fixNoAxisPts(d); ok {
 				return n
 			}
@@ -614,7 +617,7 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 				n = e.maxPairs
 			}
 			s := n
-			if static && e.maxPairs > 0 {
+			if (static || staticOffsets) && e.maxPairs > 0 {
 				s = e.maxPairs
 			}
 			vals, err := r.readBlock(e.datatype, 2*s, e.addr)
@@ -675,13 +678,24 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 				}
 				continue
 			}
-			total := 1
+			total, maxTotal := 1, 1
+			if staticOffsets {
+				// the cells are addressed with the actual dimensions; the
+				// elements behind keep their offsets for the maximum size
+				for d := range act {
+					maxTotal *= sto[d]
+				}
+				sto = act
+			}
 			for _, s := range sto {
 				total *= s
 			}
 			vals, err := r.readBlock(e.datatype, total, e.addr)
 			if err != nil {
 				return nil, err
+			}
+			if staticOffsets && (e.addr == DIRECT || e.addr == undefinedAddrtype) && maxTotal > total {
+				r.pos += uint32(maxTotal-total) * DataTypeSize(e.datatype)
 			}
 			res.fncRaw = reorderFnc(vals, act, sto, fncIndexMode == ColumnDir)
 		}
