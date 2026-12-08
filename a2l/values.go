@@ -44,6 +44,11 @@ type CalibrationValues struct {
 	Format string
 	// Unit is the physical unit of the COMPU_METHOD.
 	Unit string
+	// LowerLimit/UpperLimit are the physical limits of the object (EXTENDED_LIMITS
+	// when present, the mandatory limits otherwise). LimitsSet is false when the
+	// object has no limits (BLOB, ASCII).
+	LowerLimit, UpperLimit float64
+	LimitsSet              bool
 
 	decreasing bool // AXIS_PTS deposited with INDEX_DECR
 }
@@ -830,6 +835,7 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 	cv.Dims = []int{len(cv.Raw)}
 	cv.decreasing = res.axisDecr[0]
 	cv.Format, cv.Unit = m.displayFormat(ap.format, ap.conversion)
+	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(ap.lowerLimit, ap.upperLimit, ap.lowerLimitSet && ap.upperLimitSet, ap.extendedLimits)
 	if ap.deposit.modeSet && ap.deposit.mode == Difference {
 		cv.Raw = undoDifference(cv.Raw)
 	}
@@ -1012,6 +1018,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		}
 	}
 	cv.Format, cv.Unit = m.displayFormat(c.format, c.conversion)
+	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(c.lowerLimit, c.upperLimit, c.lowerLimitSet && c.upperLimitSet, c.extendedLimits)
 	if c.bitMask.maskSet {
 		if err := applyBitMask(cv.Raw, c.bitMask.mask); err != nil {
 			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
@@ -1090,6 +1097,13 @@ func (m *Module) displayFormat(f format, conversion string) (string, string) {
 		fs = f.formatString
 	}
 	return strings.Trim(fs, "\""), unit
+}
+
+func pickLimits(lo, hi float64, set bool, ext extendedLimits) (float64, float64, bool) {
+	if ext.lowerLimitSet && ext.upperLimitSet {
+		return ext.lowerLimit, ext.upperLimit, true
+	}
+	return lo, hi, set
 }
 
 func linspace(off, step float64, n int) []float64 {
