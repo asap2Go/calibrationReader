@@ -48,6 +48,11 @@ type Module struct {
 	converters map[string]*converter
 	// formulas holds the compiled VIRTUAL_CHARACTERISTIC formulas
 	formulas map[string]*compiledOrErr
+	// objects created from INSTANCEs (see expandInstances): address paths
+	// with pointers, the instance of each object and expansion problems
+	instancePaths   map[string]addrPath
+	instanceObjects map[string]string
+	instanceErrors  []error
 }
 
 func parseModule(tok *tokenGenerator) (Module, error) {

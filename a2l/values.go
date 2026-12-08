@@ -331,13 +331,28 @@ func (m *Module) newLayoutInfo(rl *RecordLayout) *layoutInfo {
 // conversions, formulas). It is called once after parsing; afterwards the
 // caches are only read, so decoding may run concurrently.
 func (m *Module) prepareLayouts() {
-	m.prepareConversions()
-	m.prepareFormulas()
 	m.layouts = make(map[string]*layoutInfo, len(m.RecordLayouts))
 	for name := range m.RecordLayouts {
 		rl := m.RecordLayouts[name]
 		m.layouts[name] = m.newLayoutInfo(&rl)
 	}
+	if len(m.instances) > 0 {
+		if m.Characteristics == nil {
+			m.Characteristics = map[string]Characteristic{}
+		}
+		if m.AxisPts == nil {
+			m.AxisPts = map[string]axisPts{}
+		}
+		if m.blobs == nil {
+			m.blobs = map[string]blob{}
+		}
+		if m.Measurements == nil {
+			m.Measurements = map[string]measurement{}
+		}
+		m.expandInstances()
+	}
+	m.prepareConversions()
+	m.prepareFormulas()
 }
 
 // layout returns the prepared record layout. Modules that were not built by
@@ -894,7 +909,7 @@ func (m *Module) CalibrationObjectNames() []string {
 // ReadBlob reads the raw bytes of a BLOB.
 func (m *Module) ReadBlob(name string, mem Memory) (CalibrationValues, error) {
 	b := m.blobs[name]
-	addr, err := parseAddress(b.address)
+	addr, err := m.objectAddress(name, b.address, mem)
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
 	}
@@ -923,7 +938,7 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 	if !ok {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: record layout %q not found", name, ap.depositIdent)
 	}
-	addr, err := parseAddress(ap.address)
+	addr, err := m.objectAddress(name, ap.address, mem)
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
@@ -1031,7 +1046,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 	if !ok {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %q not found", name, c.Deposit)
 	}
-	addr, err := parseAddress(c.Address)
+	addr, err := m.objectAddress(name, c.Address, mem)
 	if err != nil {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 	}

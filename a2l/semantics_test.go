@@ -124,3 +124,67 @@ func TestAxisDescrByteOrder(t *testing.T) {
 		t.Fatalf("axis %v (want Motorola), values %v (want Intel)", v.Axes[0].Raw, v.Raw)
 	}
 }
+
+// INSTANCE of TYPEDEF_STRUCTURE with arrays, LAYOUT, pointers and OVERWRITE.
+func TestInstanceExpansion(t *testing.T) {
+	m := parseSnippet(t, `
+/begin RECORD_LAYOUT RL_W FNC_VALUES 1 UWORD ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin RECORD_LAYOUT RL_AX AXIS_PTS_X 1 UBYTE INDEX_INCR DIRECT /end RECORD_LAYOUT
+/begin COMPU_METHOD CM_X2 "" LINEAR "%5.1" "V" COEFFS_LINEAR 2 0 /end COMPU_METHOD
+/begin TYPEDEF_CHARACTERISTIC T_W "" VALUE RL_W 0 NO_COMPU_METHOD 0 65535 /end TYPEDEF_CHARACTERISTIC
+/begin TYPEDEF_AXIS T_AX "" NO_INPUT_QUANTITY RL_AX 0 NO_COMPU_METHOD 3 0 255 /end TYPEDEF_AXIS
+/begin TYPEDEF_STRUCTURE T_S "" 10
+  /begin STRUCTURE_COMPONENT a T_W 0 /end STRUCTURE_COMPONENT
+  /begin STRUCTURE_COMPONENT m T_W 2
+    MATRIX_DIM 2 2
+    LAYOUT COLUMN_DIR
+  /end STRUCTURE_COMPONENT
+  /begin STRUCTURE_COMPONENT ax T_AX 7 /end STRUCTURE_COMPONENT
+/end TYPEDEF_STRUCTURE
+/begin INSTANCE S "" T_S 0x100
+  MATRIX_DIM 2
+  /begin OVERWRITE THIS[1].a 0
+    CONVERSION CM_X2
+  /end OVERWRITE
+/end INSTANCE
+/begin INSTANCE P "" T_W 0x200
+  ADDRESS_TYPE PWORD
+/end INSTANCE
+`)
+	// S[i] at 0x100 + 10*i: a (UWORD), m[2][2] column major from +2, ax (3 UBYTE) at +7
+	mem := make([]byte, 0x120)
+	w := func(off int, v uint16) { mem[off], mem[off+1] = byte(v), byte(v>>8) }
+	for i := 0; i < 2; i++ {
+		base := 0x100 + 10*i - 0x100
+		w(base, uint16(100+i))
+		w(base+2, uint16(10*i+0)) // m[0][0]
+		w(base+4, uint16(10*i+1)) // m[1][0] (column major)
+		w(base+6, 0)
+		mem[base+7], mem[base+8], mem[base+9] = byte(1+i), byte(2+i), byte(3+i)
+	}
+	// P: pointer at 0x200 (Intel) to 0x118, which holds 0x4321
+	mem[0x100], mem[0x101] = 0x18, 0x01
+	w(0x18, 0x4321)
+	tm := testMem{0x100, mem}
+	check := func(name string, raw, phys []float64) {
+		t.Helper()
+		v, err := m.ReadValues(name, tm)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !reflect.DeepEqual(v.Raw, raw) || phys != nil && !reflect.DeepEqual(v.Phys, phys) {
+			t.Errorf("%s: raw %v phys %v, want %v %v", name, v.Raw, v.Phys, raw, phys)
+		}
+	}
+	check("S[0].a", []float64{100}, []float64{100})
+	check("S[1].a", []float64{101}, []float64{202}) // OVERWRITE CONVERSION
+	check("S[1].m[1][0]", []float64{11}, nil)        // COLUMN_DIR: m[1][0] is the 2nd cell
+	check("S[1].ax", []float64{2, 3, 4}, nil)
+	check("P", []float64{0x4321}, nil) // ADDRESS_TYPE PWORD
+	if in, ok := m.InstanceOf("S[1].ax"); !ok || in != "S" {
+		t.Errorf("InstanceOf: %q %v", in, ok)
+	}
+	if errs := m.InstanceErrors(); len(errs) != 0 {
+		t.Errorf("instance errors: %v", errs)
+	}
+}
