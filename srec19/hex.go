@@ -3,11 +3,11 @@ package srec19
 import (
 	"encoding/hex"
 	"errors"
-	"github.com/asap2Go/calibrationReader/memory"
-	"os"
 	"runtime"
 	"unsafe"
 
+	"github.com/asap2Go/calibrationReader/internal/fastio"
+	"github.com/asap2Go/calibrationReader/memory"
 	"github.com/rs/zerolog/log"
 )
 
@@ -109,7 +109,7 @@ func parseHex(lines []string) (*memory.Image, error) {
 
 // readFileToString returns a string by reading a document from a given filepath.
 func readFileToString(filepath string) (string, error) {
-	bytesString, err := os.ReadFile(filepath)
+	bytesString, err := fastio.ReadFile(filepath)
 	if err != nil {
 		err = errors.New("could not read file")
 		log.Err(err).Str("path", filepath)

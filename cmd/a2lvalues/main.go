@@ -34,7 +34,9 @@ func main() {
 	memProfile := flag.String("memprofile", "", "write allocation profile (alloc_space/alloc_objects, inuse at the end) to file")
 	heapAfterParse := flag.String("heapprofile-parse", "", "write heap profile (inuse) right after parsing to file")
 	memRate := flag.Int("memprofilerate", 0, "runtime.MemProfileRate (0 = Go default 512 KiB)")
+	workers := flag.Int("workers", 0, "goroutines of the parallel A2L parser (0 = default)")
 	flag.Parse()
+	a2l.SetParallelism(*workers)
 	if *memRate > 0 {
 		runtime.MemProfileRate = *memRate
 	}

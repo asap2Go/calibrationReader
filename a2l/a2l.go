@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"runtime"
 	"strings"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
+	"github.com/asap2Go/calibrationReader/internal/fastio"
 	"github.com/rs/zerolog/log"
 )
 
@@ -22,10 +22,23 @@ var (
 	//deactivate for debugging.
 	useMultithreading = true
 	//numProc is used to set the amount of goroutines in case useMultithreading is true.
-	//numProc = runtime.NumCPU() * 1 has proven to be reliably fast for different cpu models.
-	//factors above 4 will generally lead to severe performance degredation due to channel and locking overhead.
-	numProc = runtime.NumCPU() * 2
+	//It defaults to 2 per usable logical CPU (GOMAXPROCS); see SetParallelism.
+	numProc = defaultParallelism()
 )
+
+func defaultParallelism() int {
+	return runtime.GOMAXPROCS(0) * 2
+}
+
+// SetParallelism sets the number of goroutines the parser uses for the
+// parallel tokenizer and module parser. n <= 0 restores the default.
+// It must not be called while a file is being parsed.
+func SetParallelism(n int) {
+	if n <= 0 {
+		n = defaultParallelism()
+	}
+	numProc = n
+}
 
 // A2L is the main struct returned by the a2l package.
 // it contains all datatypes parsed from the .a2l file
@@ -137,7 +150,7 @@ forLoop:
 
 // readFileToString opens and reads a file, then returns a string value
 func readFileToString(filepath string) (string, error) {
-	bytesString, err := os.ReadFile(filepath)
+	bytesString, err := fastio.ReadFile(filepath)
 	if err != nil {
 		return "", err
 	}
