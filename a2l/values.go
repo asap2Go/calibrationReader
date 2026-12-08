@@ -283,6 +283,8 @@ type memReader struct {
 	align *alignTable
 	order ByteOrderEnum
 	pos   uint32
+	// nearOffset is added to pointers inside records (ECU_CALIBRATION_OFFSET)
+	nearOffset uint32
 }
 
 func pickAlign(rlSet bool, rlVal uint16, mcSet bool, mcVal uint16, def uint32) uint32 {
@@ -515,7 +517,7 @@ func (r *memReader) readBlock(dt DataTypeEnum, n int, at AddrTypeEnum) ([]float6
 		return nil, err
 	}
 	sub := *r
-	sub.pos = target
+	sub.pos = target + r.nearOffset
 	return sub.readN(dt, n)
 }
 
@@ -564,7 +566,7 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 		return nil, li.err
 	}
 	el, rl := li.el, li.rl
-	r := &memReader{mem: mem, align: &li.align, order: order, pos: addr}
+	r := &memReader{mem: mem, align: &li.align, order: order, pos: addr, nearOffset: m.calibrationOffset()}
 	res := &layoutResult{}
 	for d := range res.noAxis {
 		res.noAxis[d] = -1
@@ -1421,4 +1423,21 @@ func latin1ToUTF8(b []byte) string {
 		r[i] = rune(c)
 	}
 	return string(r)
+}
+
+// calibrationOffset is ECU_CALIBRATION_OFFSET (MOD_PAR): the standard
+// describes it for near pointers inside calibration objects, from which the
+// absolute address is the pointer plus this offset. It is applied to the
+// pointers of record layout elements (AXIS_PTS_X, FNC_VALUES, ... with
+// PBYTE/PWORD/PLONG/PLONGLONG addressing), not to the object addresses.
+func (m *Module) calibrationOffset() uint32 {
+	o := m.ModPar.ecuCalibrationOffset
+	if !o.offsetSet {
+		return 0
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(o.offset), 0, 64)
+	if err != nil {
+		return 0
+	}
+	return uint32(v)
 }

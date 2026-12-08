@@ -248,3 +248,18 @@ func TestUnresolvedReferences(t *testing.T) {
 		t.Fatalf("got %d: %v", len(errs), errs)
 	}
 }
+
+// ECU_CALIBRATION_OFFSET is added to near pointers inside records.
+func TestEcuCalibrationOffsetNearPointer(t *testing.T) {
+	m := parseSnippet(t, `
+/begin MOD_PAR "" ECU_CALIBRATION_OFFSET 0x1000 /end MOD_PAR
+/begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
+/begin RECORD_LAYOUT RL_P FNC_VALUES 1 UBYTE ROW_DIR PWORD /end RECORD_LAYOUT
+/begin CHARACTERISTIC K "" VALUE 0x1000 RL_P 0 NO_COMPU_METHOD 0 255 /end CHARACTERISTIC
+`)
+	mem := testMem{0x1000, []byte{0x05, 0x00, 0, 0, 0, 42}} // near pointer 0x0005 -> 0x1005
+	v, err := m.ReadValues("K", mem)
+	if err != nil || v.Raw[0] != 42 {
+		t.Fatalf("%v %v", v.Raw, err)
+	}
+}
