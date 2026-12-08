@@ -162,7 +162,7 @@ func configureLogger() error {
 		return err
 	}
 	fileWriter := zerolog.ConsoleWriter{Out: file, NoColor: true, TimeFormat: time.StampMicro}
-	consoleWriter := zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.StampMicro}
+	consoleWriter := zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.StampMicro}
 	consoleWriter.FormatLevel = func(i interface{}) string {
 		return strings.ToUpper(fmt.Sprintf("| %s |", i))
 	}

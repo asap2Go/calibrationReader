@@ -103,8 +103,16 @@ func parseHex(lines []string) (map[uint32]byte, error) {
 	var err error
 
 	//the initial capacity of dataBytes and records should be enough to parse a 10MB file without reallocation
-	h = make(map[uint32]byte, 5000000)
-	recs := make([]*record, 0, 200000)
+	// size the containers from the input instead of a fixed 5M entries,
+	// which cost ~200 MB RSS and ~80 ms even for tiny files
+	dataBytes := 0
+	for _, l := range lines {
+		if len(l) > 12 {
+			dataBytes += (len(l) - 12) / 2
+		}
+	}
+	h = make(map[uint32]byte, dataBytes)
+	recs := make([]*record, 0, len(lines))
 
 	//locRecord contains slices of records that the individual parsers in the goroutines produced
 	//this way we can ensure that the order of the records remains correct

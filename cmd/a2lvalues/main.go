@@ -11,6 +11,7 @@ import (
 	"time"
 
 	cr "github.com/asap2Go/calibrationReader"
+	"github.com/asap2Go/calibrationReader/a2l"
 )
 
 type out struct {
@@ -24,6 +25,8 @@ func main() {
 	a2lPath := flag.String("a2l", "", "A2L file")
 	dataPath := flag.String("data", "", "Intel HEX or S19 file")
 	only := flag.String("name", "", "decode only this object")
+	parseOnly := flag.Bool("parse-only", false, "only parse A2L and data file, print timing")
+	summary := flag.Bool("summary", false, "print only timing and counts instead of all values")
 	flag.Parse()
 	if *a2lPath == "" || *dataPath == "" {
 		flag.Usage()
@@ -37,6 +40,11 @@ func main() {
 	}
 	t1 := time.Now()
 	o := out{Errors: map[string]string{}}
+	if *parseOnly {
+		o.ParseMs = float64(t1.Sub(t0).Microseconds()) / 1000
+		_ = json.NewEncoder(os.Stdout).Encode(o)
+		return
+	}
 	if *only != "" {
 		v, err := cd.ReadValues(*only)
 		if err != nil {
@@ -58,6 +66,14 @@ func main() {
 	t2 := time.Now()
 	o.ParseMs = float64(t1.Sub(t0).Microseconds()) / 1000
 	o.ReadMs = float64(t2.Sub(t1).Microseconds()) / 1000
+	if *summary {
+		n := 0
+		if m, ok := o.Values.(map[string]a2l.CalibrationValues); ok {
+			n = len(m)
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"parse_ms": o.ParseMs, "read_ms": o.ReadMs, "objects": n, "errors": len(o.Errors)})
+		return
+	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", " ")
 	if err := enc.Encode(o); err != nil {
