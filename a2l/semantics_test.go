@@ -100,3 +100,27 @@ func TestStatusStringRef(t *testing.T) {
 		t.Errorf("formula not compiled at parse time")
 	}
 }
+
+// BYTE_ORDER at AXIS_DESCR applies to the axis points of that axis only.
+func TestAxisDescrByteOrder(t *testing.T) {
+	m := parseSnippet(t, `
+/begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
+/begin RECORD_LAYOUT RL_CURVE_W
+  AXIS_PTS_X 1 UWORD INDEX_INCR DIRECT
+  FNC_VALUES 2 UWORD ROW_DIR DIRECT
+/end RECORD_LAYOUT
+/begin CHARACTERISTIC K "" CURVE 0x1000 RL_CURVE_W 0 NO_COMPU_METHOD 0 65535
+  /begin AXIS_DESCR STD_AXIS NO_INPUT_QUANTITY NO_COMPU_METHOD 2 0 65535
+    BYTE_ORDER MSB_FIRST
+  /end AXIS_DESCR
+/end CHARACTERISTIC
+`)
+	mem := testMem{0x1000, []byte{0x01, 0x02, 0x03, 0x04, 0x01, 0x02, 0x03, 0x04}}
+	v, err := m.ReadValues("K", mem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(v.Axes[0].Raw, []float64{0x0102, 0x0304}) || !reflect.DeepEqual(v.Raw, []float64{0x0201, 0x0403}) {
+		t.Fatalf("axis %v (want Motorola), values %v (want Intel)", v.Axes[0].Raw, v.Raw)
+	}
+}

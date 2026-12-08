@@ -537,7 +537,9 @@ type layoutResult struct {
 // axisCount returns the number of axis points of dimension d that is known
 // without reading the record (COM_AXIS, FIX_AXIS, ...), or -1.
 // maxPts is the maximum number of axis points per dimension.
-func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEnum, ndims int,
+// axisOrder overrides order for the axis points of a dimension (BYTE_ORDER
+// at AXIS_DESCR); empty entries use order.
+func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEnum, axisOrder [5]ByteOrderEnum, ndims int,
 	axisCount func(d int) int, maxPts [5]int, valBlkDims []int) (*layoutResult, error) {
 
 	if li.err != nil {
@@ -601,7 +603,11 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 				continue // read together with FNC_VALUES
 			}
 			n, s := actual(e.dim), stored(e.dim)
+			if o := axisOrder[e.dim]; o != "" {
+				r.order = o
+			}
 			vals, err := r.readBlock(e.datatype, s, e.addr)
+			r.order = order
 			if err != nil {
 				return nil, err
 			}
@@ -922,7 +928,7 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
 	maxPts := [5]int{int(ap.maxAxisPoints)}
-	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), 0, func(int) int { return -1 }, maxPts, nil)
+	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), [5]ByteOrderEnum{}, 0, func(int) int { return -1 }, maxPts, nil)
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
@@ -1109,7 +1115,13 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		}
 	}
 
-	res, err := m.walk(li, mem, addr, order, ndims, func(d int) int { return known[d] }, maxPts, valBlk)
+	var axisOrder [5]ByteOrderEnum
+	for d := 0; d < ndims && d < len(c.axisDescr); d++ {
+		if c.axisDescr[d].byteOrder.ByteOrderSet {
+			axisOrder[d] = c.axisDescr[d].byteOrder.ByteOrder
+		}
+	}
+	res, err := m.walk(li, mem, addr, order, axisOrder, ndims, func(d int) int { return known[d] }, maxPts, valBlk)
 	if err != nil {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 	}
