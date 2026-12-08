@@ -1,7 +1,7 @@
 package a2l
 
 import (
-	"sort"
+	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -213,9 +213,13 @@ var parallelMinSize = 1 << 20
 
 type tokenChunk struct {
 	tokens  []string
-	offsets []int // start offset of each token
-	endPos  int   // scanner position after the last token
+	offsets []int32 // start offset of each token
+	endPos  int     // scanner position after the last token
 }
+
+// bytesPerToken is used to estimate token slice capacities; real A2L files
+// have about 13 bytes per whitespace separated word and somewhat fewer tokens.
+const bytesPerToken = 14
 
 // scanTokensParallel tokenizes chunks of the input speculatively in parallel.
 // Each chunk starts at a line start and assumes it is not inside a comment or
@@ -225,8 +229,8 @@ type tokenChunk struct {
 // the next chunk is taken over. If a chunk started inside a comment or string,
 // its wrong leading tokens are thereby discarded automatically.
 func scanTokensParallel(str string, workers int) []string {
-	if workers < 2 || len(str) < parallelMinSize {
-		return scanTokens(str, make([]string, 0, len(str)/8+16))
+	if workers < 2 || len(str) < parallelMinSize || len(str) > math.MaxInt32 {
+		return scanTokens(str, make([]string, 0, len(str)/bytesPerToken+16))
 	}
 	bounds := make([]int, workers+1)
 	bounds[workers] = len(str)
@@ -250,7 +254,8 @@ func scanTokensParallel(str string, workers int) []string {
 			defer wg.Done()
 			lo, hi := bounds[i], bounds[i+1]
 			ts := tokenScanner{w: wordScanner{s: str, pos: lo}}
-			c := tokenChunk{tokens: make([]string, 0, (hi-lo)/8+16), offsets: make([]int, 0, (hi-lo)/8+16)}
+			est := (hi-lo)/bytesPerToken + 16
+			c := tokenChunk{tokens: make([]string, 0, est), offsets: make([]int32, 0, est)}
 			for ts.w.pos < hi {
 				t, start, ok := ts.nextToken()
 				if !ok {
@@ -262,7 +267,7 @@ func scanTokensParallel(str string, workers int) []string {
 					break
 				}
 				c.tokens = append(c.tokens, t)
-				c.offsets = append(c.offsets, start)
+				c.offsets = append(c.offsets, int32(start))
 			}
 			c.endPos = ts.w.pos
 			chunks[i] = c
@@ -270,42 +275,89 @@ func scanTokensParallel(str string, workers int) []string {
 	}
 	wg.Wait()
 
-	total := 0
-	for _, c := range chunks {
-		total += len(c.tokens)
-	}
-	tl := make([]string, 0, total+1)
-	tl = append(tl, chunks[0].tokens...)
+	// Determine the sequence of token segments (cheap, sequential): normally
+	// just the chunks themselves; bridge tokens appear only when a chunk border
+	// fell into a comment or string.
+	segs := make([][]string, 0, 2*workers+1)
+	segs = append(segs, chunks[0].tokens)
 	ts := tokenScanner{w: wordScanner{s: str, pos: chunks[0].endPos}}
-	for j := 1; j < workers; j++ {
+	eof := false
+	for j := 1; j < workers && !eof; j++ {
 		c := &chunks[j]
-		// continue the sequential stream until it meets a token start of chunk j
+		var bridge []string
 		for {
 			save := ts.w.pos
 			t, start, ok := ts.nextToken()
 			if !ok {
-				return tl
+				eof = true
+				break
 			}
 			if start >= bounds[j+1] {
 				// passed chunk j completely without meeting it (chunk inside a comment/string)
 				ts.w.pos = save
 				break
 			}
-			if k := sort.SearchInts(c.offsets, start); k < len(c.offsets) && c.offsets[k] == start {
-				tl = append(tl, c.tokens[k:]...)
+			if k := searchInt32(c.offsets, int32(start)); k >= 0 {
+				segs = append(segs, bridge, c.tokens[k:])
+				bridge = nil
 				ts.w.pos = c.endPos
 				break
 			}
-			tl = append(tl, t)
+			bridge = append(bridge, t)
+		}
+		if len(bridge) > 0 {
+			segs = append(segs, bridge)
 		}
 	}
-	for {
-		t, _, ok := ts.nextToken()
-		if !ok {
-			return tl
+	if !eof {
+		var tail []string
+		for {
+			t, _, ok := ts.nextToken()
+			if !ok {
+				break
+			}
+			tail = append(tail, t)
 		}
-		tl = append(tl, t)
+		segs = append(segs, tail)
 	}
+
+	// copy all segments into the final slice in parallel
+	total := 0
+	for _, sg := range segs {
+		total += len(sg)
+	}
+	tl := make([]string, total, total+1) // +1 for the end marker appended by the caller
+	pos := 0
+	for _, sg := range segs {
+		if len(sg) == 0 {
+			continue
+		}
+		wg.Add(1)
+		go func(dst, src []string) {
+			defer wg.Done()
+			copy(dst, src)
+		}(tl[pos:pos+len(sg)], sg)
+		pos += len(sg)
+	}
+	wg.Wait()
+	return tl
+}
+
+// searchInt32 returns the index of v in the ascending slice a, or -1.
+func searchInt32(a []int32, v int32) int {
+	lo, hi := 0, len(a)
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		if a[mid] < v {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	if lo < len(a) && a[lo] == v {
+		return lo
+	}
+	return -1
 }
 
 // countObjects sets the module and object counters from the token list.

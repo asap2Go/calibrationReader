@@ -1,7 +1,6 @@
 package a2l
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -238,10 +237,48 @@ func DataTypeSize(dt DataTypeEnum) uint32 {
 	return 0
 }
 
+// data type classes for alignment lookup
+const (
+	alignByte = iota
+	alignWord
+	alignLong
+	alignInt64
+	alignFloat16
+	alignFloat32
+	alignFloat64
+	numAlignClasses
+)
+
+// alignTable holds the alignment border per data type class of one record layout.
+type alignTable [numAlignClasses]uint32
+
+// dataTypeInfo returns size and alignment class of an ASAM data type (size 0 = unsupported).
+func dataTypeInfo(dt DataTypeEnum) (uint32, int) {
+	switch dt {
+	case UBYTE, SBYTE:
+		return 1, alignByte
+	case UWORD, SWORD:
+		return 2, alignWord
+	case ULONG, SLONG:
+		return 4, alignLong
+	case AUint64, AInt64:
+		return 8, alignInt64
+	case Float16Ieee:
+		return 2, alignFloat16
+	case Float32Ieee:
+		return 4, alignFloat32
+	case Float64Ieee:
+		return 8, alignFloat64
+	}
+	return 0, 0
+}
+
+// memReader reads consecutive values from the memory image. It deliberately
+// holds only small data: a pointer to a large RecordLayout here would escape
+// to the heap because of the interface call on mem.
 type memReader struct {
-	m     *Module
 	mem   Memory
-	rl    *RecordLayout
+	align *alignTable
 	order ByteOrderEnum
 	pos   uint32
 }
@@ -256,92 +293,127 @@ func pickAlign(rlSet bool, rlVal uint16, mcSet bool, mcVal uint16, def uint32) u
 	return def
 }
 
-func (r *memReader) alignment(dt DataTypeEnum) uint32 {
-	mc := &r.m.ModCommon
-	rl := r.rl
+// alignments resolves the alignment per data type class: RECORD_LAYOUT, then
+// MOD_COMMON, then the defaults of the standard. rl may be nil.
+func (m *Module) alignments(rl *RecordLayout) alignTable {
+	mc := &m.ModCommon
 	if rl == nil {
 		rl = &RecordLayout{}
 	}
-	switch dt {
-	case UBYTE, SBYTE:
-		return pickAlign(rl.AlignmentByte.AlignmentBorderSet, rl.AlignmentByte.AlignmentBorder, mc.AlignmentByte.AlignmentBorderSet, mc.AlignmentByte.AlignmentBorder, 1)
-	case UWORD, SWORD:
-		return pickAlign(rl.AlignmentWord.AlignmentBorderSet, rl.AlignmentWord.AlignmentBorder, mc.AlignmentWord.AlignmentBorderSet, mc.AlignmentWord.AlignmentBorder, 2)
-	case ULONG, SLONG:
-		return pickAlign(rl.AlignmentLong.AlignmentBorderSet, rl.AlignmentLong.AlignmentBorder, mc.AlignmentLong.AlignmentBorderSet, mc.AlignmentLong.AlignmentBorder, 4)
-	case AUint64, AInt64:
-		return pickAlign(rl.AlignmentInt64.AlignmentBorderSet, rl.AlignmentInt64.AlignmentBorder, mc.AlignmentInt64.AlignmentBorderSet, mc.AlignmentInt64.AlignmentBorder, 8)
-	case Float16Ieee:
-		return pickAlign(rl.AlignmentFloat16Ieee.AlignmentBorderSet, rl.AlignmentFloat16Ieee.AlignmentBorder, mc.AlignmentFloat16Ieee.AlignmentBorderSet, mc.AlignmentFloat16Ieee.AlignmentBorder, 2)
-	case Float32Ieee:
-		return pickAlign(rl.AlignmentFloat32Ieee.AlignmentBorderSet, rl.AlignmentFloat32Ieee.AlignmentBorder, mc.AlignmentFloat32Ieee.AlignmentBorderSet, mc.AlignmentFloat32Ieee.AlignmentBorder, 4)
-	case Float64Ieee:
-		return pickAlign(rl.AlignmentFloat64Ieee.AlignmentBorderSet, rl.AlignmentFloat64Ieee.AlignmentBorder, mc.AlignmentFloat64Ieee.AlignmentBorderSet, mc.AlignmentFloat64Ieee.AlignmentBorder, 8)
-	}
-	return 1
+	var t alignTable
+	t[alignByte] = pickAlign(rl.AlignmentByte.AlignmentBorderSet, rl.AlignmentByte.AlignmentBorder, mc.AlignmentByte.AlignmentBorderSet, mc.AlignmentByte.AlignmentBorder, 1)
+	t[alignWord] = pickAlign(rl.AlignmentWord.AlignmentBorderSet, rl.AlignmentWord.AlignmentBorder, mc.AlignmentWord.AlignmentBorderSet, mc.AlignmentWord.AlignmentBorder, 2)
+	t[alignLong] = pickAlign(rl.AlignmentLong.AlignmentBorderSet, rl.AlignmentLong.AlignmentBorder, mc.AlignmentLong.AlignmentBorderSet, mc.AlignmentLong.AlignmentBorder, 4)
+	t[alignInt64] = pickAlign(rl.AlignmentInt64.AlignmentBorderSet, rl.AlignmentInt64.AlignmentBorder, mc.AlignmentInt64.AlignmentBorderSet, mc.AlignmentInt64.AlignmentBorder, 8)
+	t[alignFloat16] = pickAlign(rl.AlignmentFloat16Ieee.AlignmentBorderSet, rl.AlignmentFloat16Ieee.AlignmentBorder, mc.AlignmentFloat16Ieee.AlignmentBorderSet, mc.AlignmentFloat16Ieee.AlignmentBorder, 2)
+	t[alignFloat32] = pickAlign(rl.AlignmentFloat32Ieee.AlignmentBorderSet, rl.AlignmentFloat32Ieee.AlignmentBorder, mc.AlignmentFloat32Ieee.AlignmentBorderSet, mc.AlignmentFloat32Ieee.AlignmentBorder, 4)
+	t[alignFloat64] = pickAlign(rl.AlignmentFloat64Ieee.AlignmentBorderSet, rl.AlignmentFloat64Ieee.AlignmentBorder, mc.AlignmentFloat64Ieee.AlignmentBorderSet, mc.AlignmentFloat64Ieee.AlignmentBorder, 8)
+	return t
 }
 
-func (r *memReader) align(dt DataTypeEnum) {
-	a := r.alignment(dt)
-	if a > 1 && r.pos%a != 0 {
+// layoutInfo is the prepared form of a RECORD_LAYOUT: sorted elements and
+// alignment table, computed once per module instead of once per object.
+type layoutInfo struct {
+	rl    *RecordLayout
+	el    []rlElement
+	err   error
+	align alignTable
+}
+
+func (m *Module) newLayoutInfo(rl *RecordLayout) *layoutInfo {
+	el, err := rl.elements()
+	return &layoutInfo{rl: rl, el: el, err: err, align: m.alignments(rl)}
+}
+
+// prepareLayouts builds the layout cache. It is called once after parsing;
+// afterwards the cache is only read, so decoding may run concurrently.
+func (m *Module) prepareLayouts() {
+	m.layouts = make(map[string]*layoutInfo, len(m.RecordLayouts))
+	for name := range m.RecordLayouts {
+		rl := m.RecordLayouts[name]
+		m.layouts[name] = m.newLayoutInfo(&rl)
+	}
+}
+
+// layout returns the prepared record layout. Modules that were not built by
+// the parser (no cache) get an uncached layout.
+func (m *Module) layout(name string) (*layoutInfo, bool) {
+	if li, ok := m.layouts[name]; ok {
+		return li, true
+	}
+	rl, ok := m.RecordLayouts[name]
+	if !ok {
+		return nil, false
+	}
+	return m.newLayoutInfo(&rl), true
+}
+
+func (r *memReader) alignTo(class int) {
+	if a := r.align[class]; a > 1 && r.pos%a != 0 {
 		r.pos += a - r.pos%a
 	}
 }
 
-// reorder brings the bytes of a multi byte value into big endian order.
-func reorder(b []byte, order ByteOrderEnum) []byte {
+// loadUint assembles an unsigned integer from 1, 2, 4 or 8 bytes in the given byte order.
+func loadUint(b []byte, order ByteOrderEnum) uint64 {
 	n := len(b)
-	out := make([]byte, n)
+	var v uint64
 	switch order {
 	case MsbFirst, LittleEndian: // Motorola (LITTLE_ENDIAN is the deprecated alias, see spec)
-		copy(out, b)
-	case MsbFirstMswLast: // big endian words, little endian word order
-		for w := 0; w < n/2; w++ {
-			copy(out[(n/2-1-w)*2:], b[w*2:w*2+2])
+		for i := 0; i < n; i++ {
+			v = v<<8 | uint64(b[i])
 		}
+	case MsbFirstMswLast: // big endian words, first word least significant
 		if n == 1 {
-			out[0] = b[0]
+			return uint64(b[0])
 		}
-	case MsbLastMswFirst: // little endian words, big endian word order
-		for w := 0; w < n/2; w++ {
-			out[w*2], out[w*2+1] = b[w*2+1], b[w*2]
+		for w := n/2 - 1; w >= 0; w-- {
+			v = v<<16 | uint64(b[2*w])<<8 | uint64(b[2*w+1])
 		}
+	case MsbLastMswFirst: // little endian words, first word most significant
 		if n == 1 {
-			out[0] = b[0]
+			return uint64(b[0])
+		}
+		for w := 0; w < n/2; w++ {
+			v = v<<16 | uint64(b[2*w+1])<<8 | uint64(b[2*w])
 		}
 	default: // MSB_LAST (Intel), BIG_ENDIAN alias, or unset
-		for i := 0; i < n; i++ {
-			out[i] = b[n-1-i]
+		for i := n - 1; i >= 0; i-- {
+			v = v<<8 | uint64(b[i])
 		}
 	}
-	return out
+	return v
 }
 
+// decodeValue converts the raw bytes of one value into a float64 without allocating.
 func decodeValue(b []byte, dt DataTypeEnum, order ByteOrderEnum) (float64, error) {
-	be := reorder(b, order)
+	if len(b) == 0 {
+		return 0, fmt.Errorf("no data for datatype %q", dt)
+	}
+	v := loadUint(b, order)
 	switch dt {
 	case UBYTE:
-		return float64(be[0]), nil
+		return float64(uint8(v)), nil
 	case SBYTE:
-		return float64(int8(be[0])), nil
+		return float64(int8(v)), nil
 	case UWORD:
-		return float64(binary.BigEndian.Uint16(be)), nil
+		return float64(uint16(v)), nil
 	case SWORD:
-		return float64(int16(binary.BigEndian.Uint16(be))), nil
+		return float64(int16(v)), nil
 	case ULONG:
-		return float64(binary.BigEndian.Uint32(be)), nil
+		return float64(uint32(v)), nil
 	case SLONG:
-		return float64(int32(binary.BigEndian.Uint32(be))), nil
+		return float64(int32(v)), nil
 	case AUint64:
-		return float64(binary.BigEndian.Uint64(be)), nil
+		return float64(v), nil
 	case AInt64:
-		return float64(int64(binary.BigEndian.Uint64(be))), nil
+		return float64(int64(v)), nil
 	case Float16Ieee:
-		return float16ToFloat64(binary.BigEndian.Uint16(be)), nil
+		return float16ToFloat64(uint16(v)), nil
 	case Float32Ieee:
-		return float64(math.Float32frombits(binary.BigEndian.Uint32(be))), nil
+		return float64(math.Float32frombits(uint32(v))), nil
 	case Float64Ieee:
-		return math.Float64frombits(binary.BigEndian.Uint64(be)), nil
+		return math.Float64frombits(v), nil
 	}
 	return 0, fmt.Errorf("unsupported datatype %q", dt)
 }
@@ -366,11 +438,11 @@ func float16ToFloat64(h uint16) float64 {
 }
 
 func (r *memReader) read(dt DataTypeEnum) (float64, error) {
-	size := DataTypeSize(dt)
+	size, class := dataTypeInfo(dt)
 	if size == 0 {
 		return 0, fmt.Errorf("unsupported datatype %q", dt)
 	}
-	r.align(dt)
+	r.alignTo(class)
 	b, err := r.mem.ReadBytes(r.pos, size)
 	if err != nil {
 		return 0, err
@@ -460,14 +532,14 @@ type layoutResult struct {
 // axisCount returns the number of axis points of dimension d that is known
 // without reading the record (COM_AXIS, FIX_AXIS, ...), or -1.
 // maxPts is the maximum number of axis points per dimension.
-func (m *Module) walk(rl *RecordLayout, mem Memory, addr uint32, order ByteOrderEnum, ndims int,
+func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEnum, ndims int,
 	axisCount func(d int) int, maxPts [5]int, valBlkDims []int) (*layoutResult, error) {
 
-	el, err := rl.elements()
-	if err != nil {
-		return nil, err
+	if li.err != nil {
+		return nil, li.err
 	}
-	r := &memReader{m: m, mem: mem, rl: rl, order: order, pos: addr}
+	el, rl := li.el, li.rl
+	r := &memReader{mem: mem, align: &li.align, order: order, pos: addr}
 	res := &layoutResult{}
 	for d := range res.noAxis {
 		res.noAxis[d] = -1
@@ -620,34 +692,51 @@ func reverse(v []float64) {
 
 // reorderFnc maps the stored values (dims sto, ROW_DIR: X fastest, COLUMN_DIR: Y fastest
 // then X, then Z, Z4, Z5) to the logical order (X fastest) with the actual dims act.
+// When storage and logical order coincide, vals is returned unchanged.
 func reorderFnc(vals []float64, act, sto []int, columnDir bool) []float64 {
+	n := len(act)
+	swap := columnDir && n >= 2
+	same := !swap
 	total := 1
-	for _, a := range act {
-		total *= a
+	for d := 0; d < n; d++ {
+		total *= act[d]
+		if act[d] != sto[d] {
+			same = false
+		}
 	}
-	out := make([]float64, 0, total)
-	idx := make([]int, len(act))
+	if same || n > 5 {
+		if len(vals) > total {
+			vals = vals[:total]
+		}
+		return vals
+	}
+	// memory stride of each logical dimension
+	var order, stride, idx [5]int
+	for d := 0; d < n; d++ {
+		order[d] = d
+	}
+	if swap {
+		order[0], order[1] = 1, 0
+	}
+	s := 1
+	for _, d := range order[:n] {
+		stride[d] = s
+		s *= sto[d]
+	}
+	out := make([]float64, total)
 	for k := 0; k < total; k++ {
-		// logical index -> idx (X fastest)
-		rem := k
-		for d := range act {
-			idx[d] = rem % act[d]
-			rem /= act[d]
+		off := 0
+		for d := 0; d < n; d++ {
+			off += idx[d] * stride[d]
 		}
-		// memory offset
-		off, stride := 0, 1
-		order := make([]int, len(act))
-		for d := range order {
-			order[d] = d
+		out[k] = vals[off]
+		for d := 0; d < n; d++ { // next logical index, X fastest
+			idx[d]++
+			if idx[d] < act[d] {
+				break
+			}
+			idx[d] = 0
 		}
-		if columnDir && len(act) >= 2 {
-			order[0], order[1] = 1, 0
-		}
-		for _, d := range order {
-			off += idx[d] * stride
-			stride *= sto[d]
-		}
-		out = append(out, vals[off])
 	}
 	return out
 }
@@ -785,7 +874,8 @@ func (m *Module) ReadBlob(name string, mem Memory) (CalibrationValues, error) {
 		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
 	}
 	if b.addressTypeSet && b.addressType != DIRECT {
-		r := &memReader{m: m, mem: mem, order: m.byteOrder(ByteOrder{}), pos: addr}
+		align := m.alignments(nil)
+		r := &memReader{mem: mem, align: &align, order: m.byteOrder(ByteOrder{}), pos: addr}
 		if addr, err = r.readPointer(b.addressType); err != nil {
 			return CalibrationValues{}, err
 		}
@@ -804,7 +894,7 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 	if !ok {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %q not found", name)
 	}
-	rl, ok := m.RecordLayouts[ap.depositIdent]
+	li, ok := m.layout(ap.depositIdent)
 	if !ok {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: record layout %q not found", name, ap.depositIdent)
 	}
@@ -813,7 +903,7 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
 	maxPts := [5]int{int(ap.maxAxisPoints)}
-	res, err := m.walk(&rl, mem, addr, m.byteOrder(ap.byteOrder), 0, func(int) int { return -1 }, maxPts, nil)
+	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), 0, func(int) int { return -1 }, maxPts, nil)
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
@@ -912,7 +1002,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 	if len(c.virtualCharacteristic) > 0 && c.virtualCharacteristic[0].formulaSet {
 		return m.evalVirtual(c, mem, depth)
 	}
-	rl, ok := m.RecordLayouts[c.Deposit]
+	li, ok := m.layout(c.Deposit)
 	if !ok {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %q not found", name, c.Deposit)
 	}
@@ -1002,12 +1092,12 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		}
 	}
 
-	res, err := m.walk(&rl, mem, addr, order, ndims, func(d int) int { return known[d] }, maxPts, valBlk)
+	res, err := m.walk(li, mem, addr, order, ndims, func(d int) int { return known[d] }, maxPts, valBlk)
 	if err != nil {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 	}
 	if !res.fncFound {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %s has no FNC_VALUES", name, rl.Name)
+		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %s has no FNC_VALUES", name, li.rl.Name)
 	}
 	cv.Dims, cv.Raw = res.dims, res.fncRaw
 	// Axis points deposited with decreasing index imply that the function

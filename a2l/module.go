@@ -40,6 +40,8 @@ type Module struct {
 	Units                  map[string]unit
 	userRights             map[string]userRights
 	variantCoding          variantCoding
+	// layouts caches prepared RECORD_LAYOUTs for value decoding (see prepareLayouts)
+	layouts map[string]*layoutInfo
 }
 
 func parseModule(tok *tokenGenerator) (Module, error) {
@@ -317,6 +319,7 @@ forLoop:
 			}
 		}
 	}
+	myModule.prepareLayouts()
 	return myModule, err
 }
 
@@ -414,6 +417,7 @@ forLoop:
 	}
 	if endIndex <= startIndex {
 		err = errors.New("no '/end module' token found")
+		myModule.prepareLayouts()
 		return myModule, err
 	}
 	log.Info().Int("endIndex", endIndex).Msg("MODULE ends at index")
@@ -446,6 +450,7 @@ forLoop:
 		err = myModule.errors[0]
 		log.Warn().Int("Number of errors", len(myModule.errors)).Msg("error while parsing module in parallel")
 	}
+	myModule.prepareLayouts()
 	return myModule, err
 }
 
