@@ -11,6 +11,7 @@ import (
 )
 
 // Memory gives read access to an ECU memory image (Intel HEX, S19, ...).
+// The returned slice may alias the image and is treated as read-only.
 type Memory interface {
 	ReadBytes(addr uint32, n uint32) ([]byte, error)
 }
@@ -788,6 +789,7 @@ func (m *Module) ReadBlob(name string, mem Memory) (CalibrationValues, error) {
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
 	}
+	data = append([]byte(nil), data...) // do not hand out memory of the image
 	return CalibrationValues{Name: name, Kind: "BLOB", Dims: []int{int(b.size)}, Bytes: data}, nil
 }
 
@@ -926,6 +928,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		if err != nil {
 			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 		}
+		b = append([]byte(nil), b...) // do not hand out memory of the image
 		if i := strings.IndexByte(string(b), 0); i >= 0 {
 			b = b[:i]
 		}

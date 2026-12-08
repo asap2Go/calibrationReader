@@ -1,6 +1,7 @@
 package ihex32
 
 import (
+	"github.com/asap2Go/calibrationReader/memory"
 	"encoding/hex"
 	"errors"
 	"os"
@@ -95,18 +96,14 @@ var (
 )
 
 // parseHex parses a hex-file given as an slice of strings and return a hex struct containing the data in byte form with all the addresses attached.
-func parseHex(lines []string) (map[uint32]byte, error) {
-	est := 0
-	for _, l := range lines {
-		est += len(l) / 2
-	}
-	d := newDecoder(est)
+func parseHex(lines []string) (*memory.Image, error) {
+	d := newDecoder()
 	for _, l := range lines {
 		if err := d.line(l); err != nil {
-			return d.h, err
+			return nil, err
 		}
 	}
-	return d.h, nil
+	return d.b.Image()
 }
 
 // readFileToString returns a string by reading a document from a given filepath.
@@ -121,7 +118,7 @@ func readFileToString(filepath string) (string, error) {
 }
 
 // ParseFromFile parses a hex file from a given filepath and return a hex struct containing all data as bytes with their addresses.
-func ParseFromFile(filepath string) (map[uint32]byte, error) {
+func ParseFromFile(filepath string) (*memory.Image, error) {
 	text, err := readFileToString(filepath)
 	if err != nil {
 		log.Err(err).Msg("hex test-file could not be read")

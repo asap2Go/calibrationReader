@@ -66,9 +66,14 @@
 
  and so on. 
 
- To access a specific memory location in the hex-file (contains a single byte):
+ The data of the hex/s19 file is kept as sorted, contiguous segments
+ (one byte of memory per data byte):
 
- `b, exists := calibrationData.Hex[12345]`
+ `b, exists := calibrationData.Memory.Byte(0x810000)`
+
+ `data, err := calibrationData.Memory.ReadBytes(0x810000, 16)` (read-only view into the image)
+
+ Code that still needs the former `map[uint32]byte` can call `calibrationData.HexMap()`.
 
  To decode a calibration object (CHARACTERISTIC, AXIS_PTS or BLOB):
 

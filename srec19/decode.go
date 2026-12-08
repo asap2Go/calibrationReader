@@ -2,9 +2,9 @@ package srec19
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
+	"github.com/asap2Go/calibrationReader/memory"
 	"github.com/rs/zerolog/log"
 )
 
@@ -36,12 +36,12 @@ func decodeHexBytes(dst []byte, src string) bool {
 
 // decoder turns Motorola S-records into the address → byte map in a single pass.
 type decoder struct {
-	h   map[uint32]byte
+	b    memory.Builder
 	buf [256]byte
 }
 
-func newDecoder(estimatedBytes int) *decoder {
-	return &decoder{h: make(map[uint32]byte, estimatedBytes)}
+func newDecoder() *decoder {
+	return &decoder{}
 }
 
 // addressLength returns the number of address bytes of an S-record type.
@@ -100,18 +100,12 @@ func (d *decoder) line(l string) error {
 	for _, b := range rec[1 : 1+al] {
 		addr = addr<<8 | uint32(b)
 	}
-	for i, b := range rec[1+al : n-1] {
-		a := addr + uint32(i)
-		if old, exists := d.h[a]; exists {
-			return errors.New("colliding address values at address " + fmt.Sprint(a) + " value1 " + fmt.Sprint(old) + " and value2 " + fmt.Sprint(b))
-		}
-		d.h[a] = b
-	}
+	d.b.Add(addr, rec[1+al:n-1])
 	return nil
 }
 
-func decodeText(text string) (map[uint32]byte, error) {
-	d := newDecoder(len(text) / 3)
+func decodeText(text string) (*memory.Image, error) {
+	d := newDecoder()
 	for len(text) > 0 {
 		var l string
 		if i := strings.IndexByte(text, '\n'); i >= 0 {
@@ -120,8 +114,8 @@ func decodeText(text string) (map[uint32]byte, error) {
 			l, text = text, ""
 		}
 		if err := d.line(l); err != nil {
-			return d.h, err
+			return nil, err
 		}
 	}
-	return d.h, nil
+	return d.b.Image()
 }

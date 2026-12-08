@@ -9,12 +9,12 @@ func TestDecodeS1S2S3(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[uint32]byte{0x1000: 0xAA, 0x1001: 0xBB, 0x012345: 0xCC, 0x01234567: 0xDD, 0x01234568: 0xEE}
-	if len(h) != len(want) {
+	if h.Size() != len(want) {
 		t.Fatalf("got %v", h)
 	}
 	for a, v := range want {
-		if h[a] != v {
-			t.Fatalf("0x%X: got %02X want %02X", a, h[a], v)
+		if got, _ := h.Byte(a); got != v {
+			t.Fatalf("0x%X: got %02X want %02X", a, got, v)
 		}
 	}
 }

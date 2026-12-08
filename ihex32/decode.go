@@ -2,9 +2,9 @@ package ihex32
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
+	"github.com/asap2Go/calibrationReader/memory"
 	"github.com/rs/zerolog/log"
 )
 
@@ -37,13 +37,13 @@ func decodeHexBytes(dst []byte, src string) bool {
 
 // decoder turns Intel HEX records into the address → byte map in a single pass.
 type decoder struct {
-	h    map[uint32]byte
+	b    memory.Builder
 	base uint32 // upper address from record type 02 / 04
 	buf  [256 + 5]byte
 }
 
-func newDecoder(estimatedBytes int) *decoder {
-	return &decoder{h: make(map[uint32]byte, estimatedBytes)}
+func newDecoder() *decoder {
+	return &decoder{}
 }
 
 // line processes one line; malformed lines are skipped with a warning,
@@ -85,14 +85,7 @@ func (d *decoder) line(l string) error {
 	data := rec[4 : 4+count]
 	switch rec[3] {
 	case 0x00: // data
-		start := d.base + addr
-		for i, b := range data {
-			a := start + uint32(i)
-			if old, exists := d.h[a]; exists {
-				return errors.New("colliding address values at address " + fmt.Sprint(a) + " value1 " + fmt.Sprint(old) + " and value2 " + fmt.Sprint(b))
-			}
-			d.h[a] = b
-		}
+		d.b.Add(d.base+addr, data)
 	case 0x02: // extended segment address
 		if count == 2 {
 			d.base = (uint32(data[0])<<8 | uint32(data[1])) << 4
@@ -105,9 +98,8 @@ func (d *decoder) line(l string) error {
 	return nil
 }
 
-// decodeText parses a complete Intel HEX file content.
-func decodeText(text string) (map[uint32]byte, error) {
-	d := newDecoder(len(text) / 3)
+func decodeText(text string) (*memory.Image, error) {
+	d := newDecoder()
 	for len(text) > 0 {
 		var l string
 		if i := strings.IndexByte(text, '\n'); i >= 0 {
@@ -116,8 +108,8 @@ func decodeText(text string) (map[uint32]byte, error) {
 			l, text = text, ""
 		}
 		if err := d.line(l); err != nil {
-			return d.h, err
+			return nil, err
 		}
 	}
-	return d.h, nil
+	return d.b.Image()
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/asap2Go/calibrationReader/a2l"
 
 	"github.com/asap2Go/calibrationReader/ihex32"
+	"github.com/asap2Go/calibrationReader/memory"
 
 	"github.com/asap2Go/calibrationReader/srec19"
 
@@ -34,10 +35,20 @@ type CalibrationData struct {
 	A2l a2l.A2L
 	//ModuleIndex defines which module within the a2l file is being used. Default is 0
 	ModuleIndex uint8
-	//Hex contains the flashable data for the ecu.
-	//it is being simplified as a map that can be accessed by an address
-	//represented by an integer and returns a byte as value.
-	Hex map[uint32]byte
+	//Memory contains the flashable data for the ecu as sorted, contiguous segments
+	//(one byte of memory per data byte). Use Memory.ReadBytes / Memory.Byte to access it,
+	//or HexMap() if code still needs the former address → byte map.
+	Memory *memory.Image
+}
+
+// HexMap returns the data as the former map[uint32]byte representation.
+// It is built on every call and costs roughly 15 bytes per data byte;
+// prefer Memory for new code.
+func (cd *CalibrationData) HexMap() map[uint32]byte {
+	if cd.Memory == nil {
+		return map[uint32]byte{}
+	}
+	return cd.Memory.ToMap()
 }
 
 // ReadCalibration takes filepaths to the a2l file and the hex file,
@@ -51,7 +62,7 @@ func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, e
 	//set up channels for concurrent parsing of a2l and hex file as well as for the communication of potential parsing errors.
 	var errChan = make(chan error, 2)
 	var a2lChan = make(chan a2l.A2L, 1)
-	var hexChan = make(chan map[uint32]byte, 1)
+	var hexChan = make(chan *memory.Image, 1)
 
 	//wait group to determine when both parsers have finished
 	wgReaders := new(sync.WaitGroup)
@@ -92,7 +103,7 @@ func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, e
 	}
 	//in case no errors occured then read from the closed channels
 	cd.A2l = <-a2lChan
-	cd.Hex = <-hexChan
+	cd.Memory = <-hexChan
 
 	return cd, nil
 }
@@ -115,7 +126,7 @@ func readA2L(wg *sync.WaitGroup, ca chan a2l.A2L, ce chan error, a2lFilePath str
 
 // readHex is a helper function intended to be run in a separate go routine to call the hex parser
 // in order to be able to parse hex and a2l in parallel
-func readHex(wg *sync.WaitGroup, ch chan map[uint32]byte, ce chan error, hexFilePath string) {
+func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePath string) {
 	defer wg.Done()
 
 	//check whether the hex or the s19 parser needs to be used.
@@ -480,23 +491,15 @@ func (cd *CalibrationData) getNextAlignedAddress(address uint32, dte a2l.DataTyp
 // getBytes gets a number of bytes (length) from a given address and returns a byte slice
 // if the address cannot be found an error is returned
 func (cd *CalibrationData) getBytes(address uint32, length uint32) ([]byte, error) {
-	nBytes := length / 8
-	bytes := make([]byte, nBytes, 0)
 	if length%8 != 0 {
 		err := errors.New("unexpected number of bits " + strconv.Itoa(int(length)) + ". Expected a multiple of 8.")
 		log.Error().Err(err).Msg("invalid length")
-		return bytes, err
+		return nil, err
 	}
-	for i := 0; i < int(nBytes); i++ {
-		b, exists := cd.Hex[address+uint32(i)]
-		if !exists {
-			err := errors.New("address " + strconv.Itoa(int(address+uint32(i))) + " not found in hex")
-			log.Error().Err(err).Msg("invalid address")
-			return bytes, err
-		}
-		bytes = append(bytes, b)
+	if cd.Memory == nil {
+		return nil, errors.New("no data file loaded")
 	}
-	return bytes, nil
+	return cd.Memory.ReadBytes(address, length/8)
 }
 
 // getValuesFromHex Reads all values for ONE specific characteristic and its corresponding record layout from the hex file and converts it to decimal, and physical values.

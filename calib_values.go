@@ -8,19 +8,12 @@ import (
 	"github.com/asap2Go/calibrationReader/a2l"
 )
 
-// hexMemory adapts the parsed hex/s19 image to a2l.Memory.
-type hexMemory map[uint32]byte
-
-func (h hexMemory) ReadBytes(addr uint32, n uint32) ([]byte, error) {
-	out := make([]byte, n)
-	for i := uint32(0); i < n; i++ {
-		b, ok := h[addr+i]
-		if !ok {
-			return nil, fmt.Errorf("address 0x%X not contained in data file", addr+i)
-		}
-		out[i] = b
+// dataMemory returns the memory image as a2l.Memory.
+func (cd *CalibrationData) dataMemory() (a2l.Memory, error) {
+	if cd.Memory == nil {
+		return nil, fmt.Errorf("no data file loaded")
 	}
-	return out, nil
+	return cd.Memory, nil
 }
 
 // Module returns the module selected by ModuleIndex.
@@ -38,7 +31,11 @@ func (cd *CalibrationData) ReadValues(name string) (a2l.CalibrationValues, error
 	if err != nil {
 		return a2l.CalibrationValues{}, err
 	}
-	return m.ReadValues(name, hexMemory(cd.Hex))
+	mem, err := cd.dataMemory()
+	if err != nil {
+		return a2l.CalibrationValues{}, err
+	}
+	return m.ReadValues(name, mem)
 }
 
 // ReadAllValues decodes every calibration object of the module.
@@ -51,7 +48,11 @@ func (cd *CalibrationData) ReadAllValues() (map[string]a2l.CalibrationValues, ma
 		errs[""] = err
 		return vals, errs
 	}
-	mem := hexMemory(cd.Hex)
+	mem, err := cd.dataMemory()
+	if err != nil {
+		errs[""] = err
+		return vals, errs
+	}
 	names := m.CalibrationObjectNames()
 	type result struct {
 		name string

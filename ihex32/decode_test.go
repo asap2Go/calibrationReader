@@ -10,12 +10,12 @@ func TestDecodeRecordTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[uint32]byte{0x10000: 0x11, 0x20010: 0x22, 0x20011: 0x33}
-	if len(h) != len(want) {
+	if h.Size() != len(want) {
 		t.Fatalf("got %v", h)
 	}
 	for a, v := range want {
-		if h[a] != v {
-			t.Fatalf("0x%X: got %02X want %02X (%v)", a, h[a], v, h)
+		if got, _ := h.Byte(a); got != v {
+			t.Fatalf("0x%X: got %02X want %02X (%v)", a, got, v, h)
 		}
 	}
 }
