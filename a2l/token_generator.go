@@ -490,8 +490,17 @@ func scanTokensParallel(str string, workers int) tokenStore {
 type objectCounts struct {
 	modules, characteristics, measurements, axisPts int
 	endModule                                       int // index of the first "/end MODULE", -1 if none
+	endModuleDepth                                  int // depth before it, relative to the range start
 	beginModule                                     int // index of the first "/begin MODULE", -1 if none
+	beginModuleDepth                                int // depth before it, relative to the range start
 	delta                                           int // nesting depth change over the range
+	// begins holds every "/begin" token of the range with the nesting
+	// depth before it, relative to the range start
+	begins []blockStart
+}
+
+type blockStart struct {
+	index, depth int32
 }
 
 // prefixes of the tokens that open and close a block
@@ -500,38 +509,30 @@ const (
 	blockEndPrefix   = "/end"
 )
 
-// blockToken reports whether token i opens (+1) or closes (-1) a block.
-func blockToken(ts *tokenStore, i int) int {
-	sp := ts.spans[i]
-	src := ts.src
-	if sp.off+1 >= uint32(len(src)) || src[sp.off] != '/' {
-		return 0
-	}
-	switch src[sp.off+1] {
-	case 'b':
-		if strings.HasPrefix(ts.at(i), blockBeginPrefix) {
-			return 1
-		}
-	case 'e':
-		if strings.HasPrefix(ts.at(i), blockEndPrefix) {
-			return -1
-		}
-	}
-	return 0
-}
-
-// countObjectsRange counts the objects in the token range [lo, hi).
+// countObjectsRange counts the objects in the token range [lo, hi) and
+// tracks the block nesting depth.
 func countObjectsRange(ts *tokenStore, lo, hi int) objectCounts {
 	c := objectCounts{endModule: -1, beginModule: -1}
+	src := ts.src
+	d := 0
 	for i := lo; i < hi; i++ {
-		switch blockToken(ts, i) {
-		case 1:
-			c.delta++
-			switch ts.at(i) {
+		sp := ts.spans[i]
+		// only "/begin X" and "/end X" are of interest
+		if sp.off+1 >= uint32(len(src)) || src[sp.off] != '/' {
+			continue
+		}
+		switch src[sp.off+1] {
+		case 'b':
+			t := ts.at(i)
+			if !strings.HasPrefix(t, blockBeginPrefix) {
+				continue
+			}
+			c.begins = append(c.begins, blockStart{int32(i), int32(d)})
+			switch t {
 			case beginModuleToken:
 				c.modules++
 				if c.beginModule < 0 {
-					c.beginModule = i
+					c.beginModule, c.beginModuleDepth = i, d
 				}
 			case "/begin CHARACTERISTIC":
 				c.characteristics++
@@ -540,13 +541,19 @@ func countObjectsRange(ts *tokenStore, lo, hi int) objectCounts {
 			case "/begin AXIS_PTS":
 				c.axisPts++
 			}
-		case -1:
-			c.delta--
-			if c.endModule < 0 && ts.at(i) == endModuleToken {
-				c.endModule = i
+			d++
+		case 'e':
+			t := ts.at(i)
+			if !strings.HasPrefix(t, blockEndPrefix) {
+				continue
 			}
+			if c.endModule < 0 && t == endModuleToken {
+				c.endModule, c.endModuleDepth = i, d
+			}
+			d--
 		}
 	}
+	c.delta = d
 	return c
 }
 
@@ -579,90 +586,44 @@ func countObjects(ts *tokenStore, workers int) {
 	})
 	endModuleIndex = -1
 	moduleObjectStarts = nil
-	beginModule := -1
-	for _, c := range parts {
+	// absolute nesting depth at the start of every part
+	startDepth := make([]int, workers)
+	for w := 1; w < workers; w++ {
+		startDepth[w] = startDepth[w-1] + parts[w-1].delta
+	}
+	beginModule, moduleDepth, endDepth := -1, 0, 0
+	for w, c := range parts {
 		atomic.AddUint32(&moduleCount, uint32(c.modules))
 		characteristicCount += c.characteristics
 		measurementCount += c.measurements
 		axisPtsCount += c.axisPts
 		if endModuleIndex < 0 && c.endModule >= 0 {
 			endModuleIndex = c.endModule
+			endDepth = startDepth[w] + c.endModuleDepth
 		}
 		if beginModule < 0 && c.beginModule >= 0 {
 			beginModule = c.beginModule
+			moduleDepth = startDepth[w] + c.beginModuleDepth + 1
 		}
 	}
-	if moduleCount != 1 || beginModule < 0 || endModuleIndex < beginModule {
+	// balanced blocks: the depth before "/end MODULE" is the module depth
+	if moduleCount != 1 || beginModule < 0 || endModuleIndex < beginModule || endDepth != moduleDepth || n >= 1<<31 {
 		return
 	}
-	// nesting depth at the start of every part (prefix sums of the deltas)
-	// and inside the module (depth after its "/begin MODULE")
-	startDepth := make([]int, workers)
-	for w := 1; w < workers; w++ {
-		startDepth[w] = startDepth[w-1] + parts[w-1].delta
-	}
-	moduleDepth := 1
-	for w := 0; w < workers; w++ {
-		if beginModule < bounds[w+1] {
-			moduleDepth = startDepth[w] + 1
-			for i := bounds[w]; i < beginModule; i++ {
-				moduleDepth += blockToken(ts, i)
-			}
-			break
-		}
-	}
-	found := make([][]int32, workers)
-	forEachPart(workers, func(w int) {
-		lo, hi := bounds[w], bounds[w+1]
-		if lo <= beginModule {
-			lo = beginModule + 1
-		}
-		if hi > endModuleIndex {
-			hi = endModuleIndex
-		}
-		if lo >= hi {
-			return
-		}
-		d := startDepth[w]
-		for i := bounds[w]; i < lo; i++ {
-			d += blockToken(ts, i)
-		}
-		var out []int32
-		for i := lo; i < hi; i++ {
-			switch blockToken(ts, i) {
-			case 1:
-				if d == moduleDepth {
-					out = append(out, int32(i))
-				}
-				d++
-			case -1:
-				d--
-			}
-		}
-		found[w] = out
-	})
 	total := 0
-	for _, f := range found {
-		total += len(f)
+	for w := range parts {
+		total += len(parts[w].begins)
 	}
-	starts := make([]int32, 0, total)
-	for _, f := range found {
-		starts = append(starts, f...)
-	}
-	// the blocks must be balanced: the depth before "/end MODULE" is the module depth
-	d := 0
-	for w := 0; w < workers; w++ {
-		if endModuleIndex < bounds[w+1] {
-			d = startDepth[w]
-			for i := bounds[w]; i < endModuleIndex; i++ {
-				d += blockToken(ts, i)
+	starts := make([]int32, 0, total/4+16)
+	for w := range parts {
+		for _, b := range parts[w].begins {
+			if int(b.index) > beginModule && int(b.index) < endModuleIndex && startDepth[w]+int(b.depth) == moduleDepth {
+				starts = append(starts, b.index)
 			}
-			break
 		}
+		parts[w].begins = nil
 	}
-	if d == moduleDepth && n < 1<<31 {
-		moduleObjectStarts = starts
-	}
+	moduleObjectStarts = starts
 }
 
 // forEachPart runs f(0..parts-1), concurrently if parts > 1.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+	"sync/atomic"
 
 	"github.com/rs/zerolog/log"
 )
@@ -329,6 +330,7 @@ forLoop:
 // and splits it up among numProc number of goroutines
 // which each execute a separate moduleMainLoop
 func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
+	entryIndex := tok.index
 	//Bulk init of an average number of objects contained in a modern a2l-file.
 	log.Info().Msg("creating maps for module subtypes")
 	myModule := Module{}
@@ -407,6 +409,13 @@ forLoop:
 	}
 	wgParsers.Wait()
 	collectors.finish()
+	if collectors.dups > 0 {
+		// duplicate names: only sequential parsing keeps the file order
+		// (the last definition wins) deterministically
+		log.Warn().Int32("duplicates", collectors.dups).Msg("duplicate object names in module, parsing it sequentially")
+		tok.index = entryIndex
+		return parseModule(tok)
+	}
 	mergeModuleParts(&myModule, parts)
 
 	tok.index = endIndex
@@ -801,12 +810,19 @@ func (b *batcher[T]) flush() {
 }
 
 // collect inserts all batches of one object type into its module map.
-func collect[T any](wg *sync.WaitGroup, ch chan []T, free chan []T, dst map[string]T, key func(*T) string) {
+// Batches of different goroutines arrive in no particular order, so for a
+// name that occurs twice the winner would be random; such duplicates are
+// counted in dups and make the caller fall back to sequential parsing.
+func collect[T any](wg *sync.WaitGroup, ch chan []T, free chan []T, dst map[string]T, key func(*T) string, dups *int32) {
 	defer wg.Done()
 	var zero T
 	for batch := range ch {
 		for i := range batch {
+			n := len(dst)
 			dst[key(&batch[i])] = batch[i]
+			if len(dst) == n {
+				atomic.AddInt32(dups, 1)
+			}
 			batch[i] = zero // drop references so the reused buffer does not keep objects alive
 		}
 		select {
@@ -917,6 +933,7 @@ type collectors struct {
 	userRights                chan []userRights
 	userRightsFree            chan []userRights
 	wg                        sync.WaitGroup
+	dups                      int32 // objects whose name was already in their map
 }
 
 func startCollectors(myModule *Module, parts []moduleParts) *collectors {
@@ -1009,47 +1026,47 @@ func startCollectors(myModule *Module, parts []moduleParts) *collectors {
 		parts[i].userRights.free = c.userRightsFree
 	}
 	c.wg.Add(1)
-	go collect(&c.wg, c.axisPts, c.axisPtsFree, myModule.AxisPts, func(x *axisPts) string { return x.name })
+	go collect(&c.wg, c.axisPts, c.axisPtsFree, myModule.AxisPts, func(x *axisPts) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.blob, c.blobFree, myModule.blobs, func(x *blob) string { return x.name })
+	go collect(&c.wg, c.blob, c.blobFree, myModule.blobs, func(x *blob) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.characteristic, c.characteristicFree, myModule.Characteristics, func(x *Characteristic) string { return x.Name })
+	go collect(&c.wg, c.characteristic, c.characteristicFree, myModule.Characteristics, func(x *Characteristic) string { return x.Name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.compuMethod, c.compuMethodFree, myModule.CompuMethods, func(x *CompuMethod) string { return x.Name })
+	go collect(&c.wg, c.compuMethod, c.compuMethodFree, myModule.CompuMethods, func(x *CompuMethod) string { return x.Name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.compuTab, c.compuTabFree, myModule.CompuTabs, func(x *CompuTab) string { return x.Name })
+	go collect(&c.wg, c.compuTab, c.compuTabFree, myModule.CompuTabs, func(x *CompuTab) string { return x.Name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.compuVtab, c.compuVtabFree, myModule.CompuVTabs, func(x *CompuVTab) string { return x.Name })
+	go collect(&c.wg, c.compuVtab, c.compuVtabFree, myModule.CompuVTabs, func(x *CompuVTab) string { return x.Name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.compuVtabRange, c.compuVtabRangeFree, myModule.CompuVTabRanges, func(x *CompuVTabRange) string { return x.Name })
+	go collect(&c.wg, c.compuVtabRange, c.compuVtabRangeFree, myModule.CompuVTabRanges, func(x *CompuVTabRange) string { return x.Name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.function, c.functionFree, myModule.Functions, func(x *function) string { return x.name })
+	go collect(&c.wg, c.function, c.functionFree, myModule.Functions, func(x *function) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.group, c.groupFree, myModule.Groups, func(x *group) string { return x.groupName })
+	go collect(&c.wg, c.group, c.groupFree, myModule.Groups, func(x *group) string { return x.groupName }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.ifData, c.ifDataFree, myModule.ifData, func(x *IfData) string { return x.name })
+	go collect(&c.wg, c.ifData, c.ifDataFree, myModule.ifData, func(x *IfData) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.measurement, c.measurementFree, myModule.Measurements, func(x *measurement) string { return x.name })
+	go collect(&c.wg, c.measurement, c.measurementFree, myModule.Measurements, func(x *measurement) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.recordLayout, c.recordLayoutFree, myModule.RecordLayouts, func(x *RecordLayout) string { return x.Name })
+	go collect(&c.wg, c.recordLayout, c.recordLayoutFree, myModule.RecordLayouts, func(x *RecordLayout) string { return x.Name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.instance, c.instanceFree, myModule.instances, func(x *instance) string { return x.name })
+	go collect(&c.wg, c.instance, c.instanceFree, myModule.instances, func(x *instance) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.transformer, c.transformerFree, myModule.transformers, func(x *transformer) string { return x.name })
+	go collect(&c.wg, c.transformer, c.transformerFree, myModule.transformers, func(x *transformer) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.typeDefAxis, c.typeDefAxisFree, myModule.typeDefAxis, func(x *typeDefAxis) string { return x.name })
+	go collect(&c.wg, c.typeDefAxis, c.typeDefAxisFree, myModule.typeDefAxis, func(x *typeDefAxis) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.typeDefBlob, c.typeDefBlobFree, myModule.typeDefBlobs, func(x *typeDefBlob) string { return x.name })
+	go collect(&c.wg, c.typeDefBlob, c.typeDefBlobFree, myModule.typeDefBlobs, func(x *typeDefBlob) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.typeDefCharacteristic, c.typeDefCharacteristicFree, myModule.typeDefCharacteristics, func(x *typeDefCharacteristic) string { return x.name })
+	go collect(&c.wg, c.typeDefCharacteristic, c.typeDefCharacteristicFree, myModule.typeDefCharacteristics, func(x *typeDefCharacteristic) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.typeDefMeasurement, c.typeDefMeasurementFree, myModule.typeDefMeasurements, func(x *typeDefMeasurement) string { return x.name })
+	go collect(&c.wg, c.typeDefMeasurement, c.typeDefMeasurementFree, myModule.typeDefMeasurements, func(x *typeDefMeasurement) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.typeDefStructure, c.typeDefStructureFree, myModule.typeDefStructures, func(x *typeDefStructure) string { return x.name })
+	go collect(&c.wg, c.typeDefStructure, c.typeDefStructureFree, myModule.typeDefStructures, func(x *typeDefStructure) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.unit, c.unitFree, myModule.Units, func(x *unit) string { return x.name })
+	go collect(&c.wg, c.unit, c.unitFree, myModule.Units, func(x *unit) string { return x.name }, &c.dups)
 	c.wg.Add(1)
-	go collect(&c.wg, c.userRights, c.userRightsFree, myModule.userRights, func(x *userRights) string { return x.userLevelId })
+	go collect(&c.wg, c.userRights, c.userRightsFree, myModule.userRights, func(x *userRights) string { return x.userLevelId }, &c.dups)
 	return c
 }
 
