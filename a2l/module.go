@@ -3,6 +3,7 @@ package a2l
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 
 	"github.com/rs/zerolog/log"
@@ -372,22 +373,20 @@ forLoop:
 			break forLoop
 		}
 	}
-	wgParsers := new(sync.WaitGroup)
-	wgParsers.Add(numProc)
-	// every parser goroutine collects its objects in its own moduleParts;
-	// no channels, so no lock contention between the parsers
-	parts := make([]moduleParts, numProc)
-	collectors := startCollectors(&myModule, parts)
-
 	var startIndex int
 	var endIndex int
 	startIndex = tok.index
 
 	log.Info().Int("startIndex", startIndex).Msg("MODULE begins at index")
-	//find /end MODULE token
-	for i := tokenCount() - 1; i >= 0; i-- {
-		if tokenAt(i) == endModuleToken {
-			endIndex = i
+	//find the first /end MODULE token; the tokenizer already recorded it
+	if tokenList == nil && endModuleIndex >= 0 && endModuleIndex < tokenCount() && tokenAt(endModuleIndex) == endModuleToken {
+		endIndex = endModuleIndex
+	} else {
+		for i := 0; i < tokenCount(); i++ {
+			if tokenAt(i) == endModuleToken {
+				endIndex = i
+				break
+			}
 		}
 	}
 	if endIndex <= startIndex {
@@ -396,15 +395,15 @@ forLoop:
 		return myModule, err
 	}
 	log.Info().Int("endIndex", endIndex).Msg("MODULE ends at index")
-	for i := 0; i < numProc; i++ {
-		//Starte parser Threads
-		minIndex := startIndex + ((endIndex-startIndex)/numProc)*i
-		maxIndex := minIndex + ((endIndex - startIndex) / numProc) - 1
-		if i+1 == numProc {
-			maxIndex = endIndex
-		}
-		log.Info().Msg(("goroutine " + fmt.Sprint(i) + " starting index: " + fmt.Sprint(minIndex) + " until end at index: " + fmt.Sprint(maxIndex) + " of " + fmt.Sprint(endIndex)))
-		go parseModuleMainLoop(wgParsers, minIndex, maxIndex, &parts[i])
+	ranges := moduleRanges(startIndex, endIndex, numProc)
+	wgParsers := new(sync.WaitGroup)
+	wgParsers.Add(len(ranges))
+	// every parser goroutine sends its objects in batches to the collectors
+	parts := make([]moduleParts, len(ranges))
+	collectors := startCollectors(&myModule, parts)
+	for i, r := range ranges {
+		log.Info().Msg(("goroutine " + fmt.Sprint(i) + " starting index: " + fmt.Sprint(r[0]) + " until end at index: " + fmt.Sprint(r[1]) + " of " + fmt.Sprint(endIndex)))
+		go parseModuleMainLoop(wgParsers, r[0], r[1], &parts[i])
 	}
 	wgParsers.Wait()
 	collectors.finish()
@@ -417,6 +416,59 @@ forLoop:
 	}
 	myModule.prepareLayouts()
 	return myModule, err
+}
+
+// moduleRanges splits the module body (tokens after startIndex up to the
+// "/end MODULE" at endIndex) into at most n token ranges of similar size for
+// the parser goroutines. A range [min, max] makes a goroutine parse the
+// objects that start after min until its index reaches max.
+//
+// If the tokenizer found the start of every module level object, each range
+// begins right before such a start, so no goroutine starts inside an object.
+// Otherwise the body is split evenly as before.
+func moduleRanges(startIndex, endIndex, n int) [][2]int {
+	var starts []int32
+	if tokenList == nil {
+		lo := sort.Search(len(moduleObjectStarts), func(i int) bool { return int(moduleObjectStarts[i]) > startIndex })
+		hi := sort.Search(len(moduleObjectStarts), func(i int) bool { return int(moduleObjectStarts[i]) >= endIndex })
+		starts = moduleObjectStarts[lo:hi]
+	}
+	if len(starts) == 0 {
+		ranges := make([][2]int, n)
+		for i := 0; i < n; i++ {
+			minIndex := startIndex + ((endIndex-startIndex)/n)*i
+			maxIndex := minIndex + ((endIndex - startIndex) / n) - 1
+			if i+1 == n {
+				maxIndex = endIndex
+			}
+			ranges[i] = [2]int{minIndex, maxIndex}
+		}
+		return ranges
+	}
+	// first object start at or after each even split point
+	var firsts []int
+	for i := 0; i < n; i++ {
+		target := startIndex + (endIndex-startIndex)*i/n
+		k := sort.Search(len(starts), func(j int) bool { return int(starts[j]) >= target })
+		if k == len(starts) {
+			break
+		}
+		if i == 0 {
+			k = 0
+		}
+		if len(firsts) == 0 || int(starts[k]) > firsts[len(firsts)-1] {
+			firsts = append(firsts, int(starts[k]))
+		}
+	}
+	ranges := make([][2]int, len(firsts))
+	for i, f := range firsts {
+		maxIndex := endIndex
+		if i+1 < len(firsts) {
+			maxIndex = firsts[i+1] - 1
+		}
+		ranges[i] = [2]int{f - 1, maxIndex}
+	}
+	return ranges
 }
 
 // parseModuleMainLoop is used by the parseModuleMultithreaded function to run the module parser in individual goroutines

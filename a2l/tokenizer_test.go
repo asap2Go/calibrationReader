@@ -1,6 +1,7 @@
 package a2l
 
 import (
+	"math/rand"
 	"os"
 	"regexp"
 	"strings"
@@ -45,6 +46,24 @@ func TestCleanBytesStringMatchesRegexp(t *testing.T) {
 		old := strings.TrimFunc(string(re.ReplaceAll([]byte(in), []byte("$1"))), func(r rune) bool { return !unicode.IsGraphic(r) })
 		if got := cleanBytesString([]byte(in)); got != old {
 			t.Errorf("%q: got %q want %q", in, got, old)
+		}
+	}
+}
+
+// In-place cleaning must match the former regexp on random inputs, too.
+func TestCleanBytesStringRandom(t *testing.T) {
+	re := regexp.MustCompile(`\\.`)
+	alphabet := []string{"a", "\\", "\n", "ä", "\"", " ", "\t", "€"}
+	r := rand.New(rand.NewSource(7))
+	for i := 0; i < 5000; i++ {
+		var b strings.Builder
+		for k := r.Intn(30); k > 0; k-- {
+			b.WriteString(alphabet[r.Intn(len(alphabet))])
+		}
+		in := b.String()
+		old := strings.TrimFunc(string(re.ReplaceAll([]byte(in), []byte("$1"))), func(r rune) bool { return !unicode.IsGraphic(r) })
+		if got := cleanBytesString([]byte(in)); got != old {
+			t.Fatalf("%q: got %q want %q", in, got, old)
 		}
 	}
 }

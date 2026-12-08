@@ -89,6 +89,8 @@ func tokenAt(i int) string {
 func releaseTokens() {
 	tokenList = nil
 	tokens = tokenStore{}
+	endModuleIndex = -1
+	moduleObjectStarts = nil
 }
 
 func (tg *tokenGenerator) previous() {
@@ -96,18 +98,25 @@ func (tg *tokenGenerator) previous() {
 }
 
 func buildTokenGeneratorFromString(str string) (tokenGenerator, error) {
+	return buildTokenGenerator(str, false)
+}
+
+// buildTokenGenerator tokenizes str. cleaned reports that str went through
+// cleanBytesString, which already removed every escaped character, so the
+// search for escaped quotation marks can be skipped.
+func buildTokenGenerator(str string, cleaned bool) (tokenGenerator, error) {
 	//initialize moduleCount to zero
 	moduleCount = 0
 	characteristicCount, measurementCount, axisPtsCount = 0, 0, 0
 
 	//replace escaped quotation marks
-	if strings.Contains(str, `\"`) {
+	if !cleaned && strings.Contains(str, `\"`) {
 		str = strings.ReplaceAll(str, `\"`, `'`)
 	}
 
 	tokenList = nil
 	tokens = scanTokensParallel(str, numProc)
-	countObjects(&tokens)
+	countObjects(&tokens, numProc)
 	// end marker: an empty extra token
 	tokens.spans = append(tokens.spans, tokSpan{off: uint32(len(str)), n: extraBit | uint32(len(tokens.extra))})
 	tokens.extra = append(tokens.extra, emptyToken)
@@ -477,24 +486,200 @@ func scanTokensParallel(str string, workers int) tokenStore {
 }
 
 // countObjects sets the module and object counters from the token stream.
-func countObjects(ts *tokenStore) {
-	for i := range ts.spans {
-		sp := ts.spans[i]
-		// only "/begin X" tokens are of interest; they start with "/b"
-		if sp.off+1 >= uint32(len(ts.src)) || ts.src[sp.off] != '/' || ts.src[sp.off+1] != 'b' {
-			continue
+// objectCounts are the numbers countObjects gathers from (a part of) the token stream.
+type objectCounts struct {
+	modules, characteristics, measurements, axisPts int
+	endModule                                       int // index of the first "/end MODULE", -1 if none
+	beginModule                                     int // index of the first "/begin MODULE", -1 if none
+	delta                                           int // nesting depth change over the range
+}
+
+// prefixes of the tokens that open and close a block
+const (
+	blockBeginPrefix = "/begin"
+	blockEndPrefix   = "/end"
+)
+
+// blockToken reports whether token i opens (+1) or closes (-1) a block.
+func blockToken(ts *tokenStore, i int) int {
+	sp := ts.spans[i]
+	src := ts.src
+	if sp.off+1 >= uint32(len(src)) || src[sp.off] != '/' {
+		return 0
+	}
+	switch src[sp.off+1] {
+	case 'b':
+		if strings.HasPrefix(ts.at(i), blockBeginPrefix) {
+			return 1
 		}
-		switch ts.at(i) {
-		case beginModuleToken:
-			atomic.AddUint32(&moduleCount, 1)
-		case "/begin CHARACTERISTIC":
-			characteristicCount++
-		case "/begin MEASUREMENT":
-			measurementCount++
-		case "/begin AXIS_PTS":
-			axisPtsCount++
+	case 'e':
+		if strings.HasPrefix(ts.at(i), blockEndPrefix) {
+			return -1
 		}
 	}
+	return 0
+}
+
+// countObjectsRange counts the objects in the token range [lo, hi).
+func countObjectsRange(ts *tokenStore, lo, hi int) objectCounts {
+	c := objectCounts{endModule: -1, beginModule: -1}
+	for i := lo; i < hi; i++ {
+		switch blockToken(ts, i) {
+		case 1:
+			c.delta++
+			switch ts.at(i) {
+			case beginModuleToken:
+				c.modules++
+				if c.beginModule < 0 {
+					c.beginModule = i
+				}
+			case "/begin CHARACTERISTIC":
+				c.characteristics++
+			case "/begin MEASUREMENT":
+				c.measurements++
+			case "/begin AXIS_PTS":
+				c.axisPts++
+			}
+		case -1:
+			c.delta--
+			if c.endModule < 0 && ts.at(i) == endModuleToken {
+				c.endModule = i
+			}
+		}
+	}
+	return c
+}
+
+// endModuleIndex is the token index of the first "/end MODULE" found by
+// countObjects (-1 if none); only valid for the tokenStore it was computed on.
+var endModuleIndex = -1
+
+// moduleObjectStarts are the token indices of the "/begin X" tokens directly
+// inside the (single) module, in ascending order. The parallel module parser
+// starts its goroutines at these indices, so none of them starts inside an
+// object and mistakes a nested block (e.g. the IF_DATA of a CHARACTERISTIC)
+// for a module level one. nil if unknown (several modules, unbalanced blocks).
+var moduleObjectStarts []int32
+
+// countObjects counts modules and the large object types (to presize the
+// module maps), finds the first "/end MODULE" and, for a single module, the
+// start of every module level object; in parallel for large inputs.
+func countObjects(ts *tokenStore, workers int) {
+	n := len(ts.spans)
+	if workers < 2 || n < parallelMinSize/bytesPerToken {
+		workers = 1
+	}
+	parts := make([]objectCounts, workers)
+	bounds := make([]int, workers+1)
+	for w := range bounds {
+		bounds[w] = n * w / workers
+	}
+	forEachPart(workers, func(w int) {
+		parts[w] = countObjectsRange(ts, bounds[w], bounds[w+1])
+	})
+	endModuleIndex = -1
+	moduleObjectStarts = nil
+	beginModule := -1
+	for _, c := range parts {
+		atomic.AddUint32(&moduleCount, uint32(c.modules))
+		characteristicCount += c.characteristics
+		measurementCount += c.measurements
+		axisPtsCount += c.axisPts
+		if endModuleIndex < 0 && c.endModule >= 0 {
+			endModuleIndex = c.endModule
+		}
+		if beginModule < 0 && c.beginModule >= 0 {
+			beginModule = c.beginModule
+		}
+	}
+	if moduleCount != 1 || beginModule < 0 || endModuleIndex < beginModule {
+		return
+	}
+	// nesting depth at the start of every part (prefix sums of the deltas)
+	// and inside the module (depth after its "/begin MODULE")
+	startDepth := make([]int, workers)
+	for w := 1; w < workers; w++ {
+		startDepth[w] = startDepth[w-1] + parts[w-1].delta
+	}
+	moduleDepth := 1
+	for w := 0; w < workers; w++ {
+		if beginModule < bounds[w+1] {
+			moduleDepth = startDepth[w] + 1
+			for i := bounds[w]; i < beginModule; i++ {
+				moduleDepth += blockToken(ts, i)
+			}
+			break
+		}
+	}
+	found := make([][]int32, workers)
+	forEachPart(workers, func(w int) {
+		lo, hi := bounds[w], bounds[w+1]
+		if lo <= beginModule {
+			lo = beginModule + 1
+		}
+		if hi > endModuleIndex {
+			hi = endModuleIndex
+		}
+		if lo >= hi {
+			return
+		}
+		d := startDepth[w]
+		for i := bounds[w]; i < lo; i++ {
+			d += blockToken(ts, i)
+		}
+		var out []int32
+		for i := lo; i < hi; i++ {
+			switch blockToken(ts, i) {
+			case 1:
+				if d == moduleDepth {
+					out = append(out, int32(i))
+				}
+				d++
+			case -1:
+				d--
+			}
+		}
+		found[w] = out
+	})
+	total := 0
+	for _, f := range found {
+		total += len(f)
+	}
+	starts := make([]int32, 0, total)
+	for _, f := range found {
+		starts = append(starts, f...)
+	}
+	// the blocks must be balanced: the depth before "/end MODULE" is the module depth
+	d := 0
+	for w := 0; w < workers; w++ {
+		if endModuleIndex < bounds[w+1] {
+			d = startDepth[w]
+			for i := bounds[w]; i < endModuleIndex; i++ {
+				d += blockToken(ts, i)
+			}
+			break
+		}
+	}
+	if d == moduleDepth && n < 1<<31 {
+		moduleObjectStarts = starts
+	}
+}
+
+// forEachPart runs f(0..parts-1), concurrently if parts > 1.
+func forEachPart(parts int, f func(int)) {
+	if parts == 1 {
+		f(0)
+		return
+	}
+	var wg sync.WaitGroup
+	for w := 0; w < parts; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			f(w)
+		}(w)
+	}
+	wg.Wait()
 }
 
 // skipComment skips a multiline comment that starts in word t and returns the next word after it.

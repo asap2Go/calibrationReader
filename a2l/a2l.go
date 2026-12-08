@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"unsafe"
 
 	"github.com/rs/zerolog/log"
 )
@@ -67,7 +68,7 @@ func ParseFromFile(filepath string) (A2L, error) {
 		return a, err
 	}
 	//divide a2l file into individual tokens
-	tg, err = buildTokenGeneratorFromString(text)
+	tg, err = buildTokenGenerator(text, true)
 	if err != nil {
 		log.Err(err).Msg("could not create tokens from a2l file:")
 		return a, err
@@ -144,26 +145,46 @@ func readFileToString(filepath string) (string, error) {
 	return cleanedStr, nil
 }
 
+// cleanBytesString removes escaped characters (backslash plus the following
+// character, as the former regexp `\\.` -> "" did, except before a newline)
+// and unprintable characters at both ends. It works in place and returns a
+// string that shares bs: the caller must not use bs afterwards.
 func cleanBytesString(bs []byte) string {
-	//remove escaped characters (backslash plus the following character, as the
-	//former regexp `\\.` -> "" did) without running a regexp over the whole file
 	if bytes.IndexByte(bs, '\\') >= 0 {
-		out := make([]byte, 0, len(bs))
-		for i := 0; i < len(bs); i++ {
-			if bs[i] == '\\' && i+1 < len(bs) && bs[i+1] != '\n' {
-				_, size := utf8.DecodeRune(bs[i+1:])
-				i += size
-				continue
+		w, i := 0, 0
+		for {
+			j := bytes.IndexByte(bs[i:], '\\')
+			if j < 0 {
+				w += copy(bs[w:], bs[i:])
+				break
 			}
-			out = append(out, bs[i])
+			w += copy(bs[w:], bs[i:i+j])
+			i += j
+			if i+1 < len(bs) && bs[i+1] != '\n' {
+				_, size := utf8.DecodeRune(bs[i+1:])
+				i += 1 + size
+			} else {
+				bs[w] = bs[i]
+				w++
+				i++
+			}
 		}
-		bs = out
+		bs = bs[:w]
 	}
-	//convert byte array to string
-	str := string(bs)
+	//view the bytes as string without copying the whole file
+	str := bytesToString(bs)
 	//remove unprintable chars at the start and end of the a2l file
 	str = strings.TrimFunc(str, func(r rune) bool {
 		return !unicode.IsGraphic(r)
 	})
 	return str
+}
+
+// bytesToString returns a string sharing the memory of b (no copy).
+// b must not be modified afterwards.
+func bytesToString(b []byte) string {
+	if len(b) == 0 {
+		return ""
+	}
+	return *(*string)(unsafe.Pointer(&b))
 }
