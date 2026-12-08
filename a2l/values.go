@@ -351,6 +351,9 @@ func (m *Module) prepareLayouts() {
 		}
 		m.expandInstances()
 	}
+	if len(m.variantCoding.varCharacteristic) > 0 {
+		m.expandVariants()
+	}
 	m.prepareConversions()
 	m.prepareFormulas()
 }

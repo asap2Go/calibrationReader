@@ -53,6 +53,9 @@ type Module struct {
 	instancePaths   map[string]addrPath
 	instanceObjects map[string]string
 	instanceErrors  []error
+	// variant coded objects (see expandVariants)
+	variants      map[string]*variantSet
+	variantErrors []error
 }
 
 func parseModule(tok *tokenGenerator) (Module, error) {

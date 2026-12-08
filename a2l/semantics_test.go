@@ -188,3 +188,63 @@ func TestInstanceExpansion(t *testing.T) {
 		t.Errorf("instance errors: %v", errs)
 	}
 }
+
+// VARIANT_CODING example of the standard: 3 x 2 combinations, one forbidden.
+func TestVariantCoding(t *testing.T) {
+	m := parseSnippet(t, `
+/begin RECORD_LAYOUT RL_B FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin CHARACTERISTIC NLLM "" VALUE 0x10 RL_B 0 NO_COMPU_METHOD 0 255 /end CHARACTERISTIC
+/begin VARIANT_CODING
+  VAR_SEPARATOR "."
+  VAR_NAMING NUMERIC
+  /begin VAR_CRITERION Car "Car body" Limousine Kombi Cabrio /end VAR_CRITERION
+  /begin VAR_CRITERION Gear "Type of gear box" Manual Automatic /end VAR_CRITERION
+  /begin VAR_FORBIDDEN_COMB Car Limousine Gear Manual /end VAR_FORBIDDEN_COMB
+  /begin VAR_FORBIDDEN_COMB Car Cabrio Gear Automatic /end VAR_FORBIDDEN_COMB
+  /begin VAR_CHARACTERISTIC NLLM Gear Car
+    /begin VAR_ADDRESS 0x11 0x12 0x13 0x14 /end VAR_ADDRESS
+  /end VAR_CHARACTERISTIC
+/end VARIANT_CODING
+`)
+	vs := m.Variants("NLLM")
+	if len(vs) != 4 || len(m.VariantErrors()) != 0 {
+		t.Fatalf("variants %+v, errors %v", vs, m.VariantErrors())
+	}
+	// Gear first (lowest priority), Car fastest; forbidden: Manual/Limousine, Automatic/Cabrio
+	want := []map[string]string{
+		{"Gear": "Manual", "Car": "Kombi"}, {"Gear": "Manual", "Car": "Cabrio"},
+		{"Gear": "Automatic", "Car": "Limousine"}, {"Gear": "Automatic", "Car": "Kombi"},
+	}
+	for i, v := range vs {
+		if !reflect.DeepEqual(v.Criteria, want[i]) || v.Name != fmt.Sprintf("NLLM.%d", i) || v.Address != uint32(0x11+i) {
+			t.Errorf("variant %d: %+v", i, v)
+		}
+	}
+	n, err := m.VariantName("NLLM", map[string]string{"Car": "Limousine", "Gear": "Automatic"})
+	if err != nil || n != "NLLM.2" {
+		t.Fatalf("VariantName: %q %v", n, err)
+	}
+	mem := testMem{0x10, []byte{9, 1, 2, 3, 4}}
+	if v, err := m.ReadValues(n, mem); err != nil || v.Raw[0] != 3 {
+		t.Errorf("read %s: %v %v", n, v.Raw, err)
+	}
+	if v, err := m.ReadValues("NLLM", mem); err != nil || v.Raw[0] != 9 {
+		t.Errorf("read NLLM: %v %v", v.Raw, err)
+	}
+}
+
+func TestUnresolvedReferences(t *testing.T) {
+	m := parseSnippet(t, `
+/begin RECORD_LAYOUT RL_B FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin CHARACTERISTIC OK "" VALUE 0x10 RL_B 0 NO_COMPU_METHOD 0 255 /end CHARACTERISTIC
+/begin CHARACTERISTIC BAD "" CURVE 0x10 RL_MISSING 0 CM_MISSING 0 255
+  /begin AXIS_DESCR COM_AXIS NO_INPUT_QUANTITY NO_COMPU_METHOD 4 0 255
+    AXIS_PTS_REF AX_MISSING
+  /end AXIS_DESCR
+/end CHARACTERISTIC
+`)
+	errs := m.UnresolvedReferences()
+	if len(errs) != 3 {
+		t.Fatalf("got %d: %v", len(errs), errs)
+	}
+}

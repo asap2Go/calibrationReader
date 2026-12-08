@@ -136,7 +136,7 @@ func (m *Module) expandInstances() {
 			path = path.with(addrOp{deref: in.addressType})
 		}
 		x := &expander{m: m, inst: &in, instName: name}
-		x.node(name, in.typeDefName, path, matrixDims(in.matrixDim), in.layout, 0)
+		x.node(name, "", in.typeDefName, path, matrixDims(in.matrixDim), in.layout, 0)
 	}
 }
 
@@ -220,7 +220,9 @@ func (m *Module) stride(td typedefRef) (uint32, error) {
 	return 0, fmt.Errorf("unknown type")
 }
 
-func (x *expander) node(name, typeName string, path addrPath, dims []int, lay layout, depth int) {
+// parent is the name of the enclosing structure instance ("" at the top);
+// it replaces THIS in axis references of components.
+func (x *expander) node(name, parent, typeName string, path addrPath, dims []int, lay layout, depth int) {
 	if depth > 32 {
 		x.fail("%s: type definitions nested too deeply (circular?)", name)
 		return
@@ -258,7 +260,7 @@ func (x *expander) node(name, typeName string, path addrPath, dims []int, lay la
 			for _, i := range idx {
 				sb.WriteString("[" + strconv.Itoa(i) + "]")
 			}
-			x.node(sb.String(), typeName, path.with(addrOp{add: uint32(lin) * stride}), nil, layout{}, depth+1)
+			x.node(sb.String(), parent, typeName, path.with(addrOp{add: uint32(lin) * stride}), nil, layout{}, depth+1)
 			for i := len(idx) - 1; i >= 0; i-- {
 				if idx[i]++; idx[i] < dims[i] {
 					break
@@ -285,10 +287,15 @@ func (x *expander) node(name, typeName string, path addrPath, dims []int, lay la
 			if isIndirect(sc.addressType) {
 				cp = cp.with(addrOp{deref: sc.addressType})
 			}
-			x.node(name+"."+sc.name, sc.typeDefName, cp, matrixDims(sc.matrixDim), sc.layout, depth+1)
+			x.node(name+"."+sc.name, name, sc.typeDefName, cp, matrixDims(sc.matrixDim), sc.layout, depth+1)
 		}
 	case td.char != nil:
 		c := x.m.characteristicFromTypedef(name, td.char)
+		for d := range c.axisDescr {
+			ad := &c.axisDescr[d]
+			ad.axisPtsRef.axisPoints = resolveThis(ad.axisPtsRef.axisPoints, parent)
+			ad.curveAxisRef.curveAxis = resolveThis(ad.curveAxisRef.curveAxis, parent)
+		}
 		x.instanceProperties(&c.LongIdentifier, &c.displayIdentifier, &c.ecuAddressExtension, &c.symbolLink, &c.modelLink, &c.calibrationAccess, &c.maxRefresh, name)
 		x.overwriteCharacteristic(name, &c)
 		x.place(name, path, func(addr string) {
