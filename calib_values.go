@@ -92,3 +92,29 @@ func (cd *CalibrationData) ReadAllValues() (map[string]a2l.CalibrationValues, ma
 	}
 	return vals, errs
 }
+
+// CheckEPK compares the EPK of the A2L with the data file.
+func (cd *CalibrationData) CheckEPK() (a2l.EPKCheck, error) {
+	m, err := cd.Module()
+	if err != nil {
+		return a2l.EPKCheck{}, err
+	}
+	mem, err := cd.dataMemory()
+	if err != nil {
+		return a2l.EPKCheck{}, err
+	}
+	return m.CheckEPK(mem), nil
+}
+
+// SegmentCoverage lists the MEMORY_SEGMENTs of the A2L and how much of each the data file contains.
+func (cd *CalibrationData) SegmentCoverage() ([]a2l.SegmentCoverage, error) {
+	m, err := cd.Module()
+	if err != nil {
+		return nil, err
+	}
+	mem, err := cd.dataMemory()
+	if err != nil {
+		return nil, err
+	}
+	return m.SegmentCoverage(mem), nil
+}

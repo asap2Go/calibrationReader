@@ -29,6 +29,7 @@ func main() {
 	only := flag.String("name", "", "decode only this object")
 	parseOnly := flag.Bool("parse-only", false, "only parse A2L and data file, print timing")
 	summary := flag.Bool("summary", false, "print only timing and counts instead of all values")
+	reportFlag := flag.Bool("report", false, "print a quality report (error categories, plausibility, EPK, segment coverage) instead of all values")
 	cpuProfile := flag.String("cpuprofile", "", "write CPU profile to file")
 	memProfile := flag.String("memprofile", "", "write allocation profile (alloc_space/alloc_objects, inuse at the end) to file")
 	heapAfterParse := flag.String("heapprofile-parse", "", "write heap profile (inuse) right after parsing to file")
@@ -100,6 +101,17 @@ func main() {
 	t2 := time.Now()
 	o.ParseMs = float64(t1.Sub(t0).Microseconds()) / 1000
 	o.ReadMs = float64(t2.Sub(t1).Microseconds()) / 1000
+	if *reportFlag {
+		vals, _ := o.Values.(map[string]a2l.CalibrationValues)
+		errs := map[string]error{}
+		for k, v := range o.Errors {
+			errs[k] = fmt.Errorf("%s", v)
+		}
+		rep := buildReport(&cd, vals, errs)
+		rep.ParseMs, rep.ReadMs = o.ParseMs, o.ReadMs
+		_ = json.NewEncoder(os.Stdout).Encode(rep)
+		return
+	}
 	if *summary {
 		n := 0
 		if m, ok := o.Values.(map[string]a2l.CalibrationValues); ok {

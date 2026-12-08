@@ -144,3 +144,27 @@ func (b *Builder) Image() (*Image, error) {
 	b.segs = nil
 	return &Image{Segments: out}, nil
 }
+
+// Covered returns how many bytes of [addr, addr+n) are contained in the image.
+func (im *Image) Covered(addr uint32, n uint32) uint32 {
+	if im == nil {
+		return 0
+	}
+	lo, hi := uint64(addr), uint64(addr)+uint64(n)
+	var c uint64
+	for i := range im.Segments {
+		s := &im.Segments[i]
+		a, b := uint64(s.Start), s.End()
+		if b <= lo || a >= hi {
+			continue
+		}
+		if a < lo {
+			a = lo
+		}
+		if b > hi {
+			b = hi
+		}
+		c += b - a
+	}
+	return uint32(c)
+}
