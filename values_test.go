@@ -126,19 +126,19 @@ var knownDeviations = map[string]string{
 var externalDeviations = map[string]string{
 	"ASAM.C.CUBOID.COM_AXIS.FIX_AXIS.STD_AXIS": knownDeviations["ASAM.C.CUBOID.COM_AXIS.FIX_AXIS.STD_AXIS"],
 	"CDF20.ARRAY.ELEMENT[4]":                   "CDFX holds 32, the HEX file 0x0013 = 19 at 0x810068 (CM_IDENT)",
-	"CDF20.ASCII.UTF32":                        "NUMBER 48 is bytes (MCD-2 MC 1.7.1), i.e. 12 UTF-32 characters; the CDFX shows a 13th character stored behind them",
+	"CDF20.ASCII.UTF32":                        "NUMBER 48 read as bytes (NUMBER description in MCD-2 MC 1.7.1) gives 12 UTF-32 characters; the HEX stores 13 and the CDFX shows all 13, i.e. its tool reads NUMBER as characters or up to the terminator",
 	// CERP example: the CDFX is a hand-edited data set, not an export of the HEX file.
 	"CDF20.ASCII.N42_wU8":                  "CERP: HEX has three leading blanks, the CDFX none",
-	"CDF20.axis.X_AXIS_xU16":               "CERP: HEX holds 52,55,56,64,66 (CM_N 1:1), the CDFX 2,5,6,14,16",
-	"CDF20.map.KF_xCURu16u8_yCURu16u8_wU8": "CERP: CDFX holds 42 values, A2L/HEX define a 5x4 map",
-	"CDF20.curve.KL_xRESs8_wS16":           "CERP: CDFX holds 9 values, HEX has NO_RESCALE_X for 17",
+	"CDF20.axis.X_AXIS_xU16":               "CERP: CDFX holds raw-50 with unit degC (as with CM_T), the A2L assigns CM_N (1:1); HEX raw values are 52,55,56,64,66",
+	"CDF20.map.KF_xCURu16u8_yCURu16u8_wU8": "CERP: CDFX holds 7x6 values, the A2L and the CDFX' own curve axis instances define 5x4",
+	"CDF20.curve.KL_xRESs8_wS16":           "CERP: CDFX holds 9 values (SW-ARRAYSIZE 9), the A2L defines 17 axis points (as exported in the CDF 2.1 demo)",
 }
 
 func init() {
 	// TYPEDEF_STRUCTURE MyStructure: component B is at offset 34 (decimal) with
 	// UWORD elements, the HEX file has it at 0x34 with a stride of 4 bytes.
 	for i := 0; i < 10; i++ {
-		externalDeviations[fmt.Sprintf("CDF21_STRUCTURE_1.B[%d]", i)] = "HEX lays out B at offset 0x34 with 4-byte stride, A2L says offset 34 and UWORD"
+		externalDeviations[fmt.Sprintf("CDF21_STRUCTURE_1.B[%d]", i)] = "A2L: offset 34 (decimal) and UWORD elements; HEX and CDFX only fit offset 0x34 with a 4-byte stride"
 	}
 }
 
