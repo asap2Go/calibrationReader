@@ -3,12 +3,11 @@ package ihex32
 import (
 	"encoding/hex"
 	"errors"
-	"fmt"
-	"os"
 	"runtime"
-	"strings"
-	"sync"
+	"unsafe"
 
+	"github.com/asap2Go/calibrationReader/internal/fastio"
+	"github.com/asap2Go/calibrationReader/memory"
 	"github.com/rs/zerolog/log"
 )
 
@@ -98,161 +97,49 @@ var (
 )
 
 // parseHex parses a hex-file given as an slice of strings and return a hex struct containing the data in byte form with all the addresses attached.
-func parseHex(lines []string) (map[uint32]byte, error) {
-	var h map[uint32]byte
-	var err error
-
-	//the initial capacity of dataBytes and records should be enough to parse a 10MB file without reallocation
-	h = make(map[uint32]byte, 5000000)
-	recs := make([]*record, 0, 200000)
-
-	//locRecord contains slices of records that the individual parsers in the goroutines produced
-	//this way we can ensure that the order of the records remains correct
-	//because the positions of the return values are determined by the position of the channel within locRecord
-	var locRecord []chan []*record
-	for i := 0; i < numProc; i++ {
-		//calculate start and end for the slices each go routine is given to parse
-		start := (len(lines) / numProc) * i
-		end := start + (len(lines) / numProc)
-		if i+1 == numProc {
-			//integer divisions might round up or down, so we make sure that we get the "real" end here
-			end = len(lines)
-		}
-		c := make(chan []*record, len(lines))
-		locRecord = append(locRecord, c)
-		go parseRecordRoutine(c, lines[start:end])
-	}
-	//collect records from channels
-	for _, c := range locRecord {
-		for r := range c {
-			recs = append(recs, r...)
+func parseHex(lines []string) (*memory.Image, error) {
+	d := newDecoder()
+	for _, l := range lines {
+		if err := d.line(l); err != nil {
+			return nil, err
 		}
 	}
-
-	//apply offsets to all records
-	wgOffset := new(sync.WaitGroup)
-	wgOffset.Add(numProc)
-	for i := 0; i < numProc; i++ {
-		start := (len(recs) / numProc) * i
-		go addOffsets(wgOffset, recs, start)
-	}
-
-	if validateChecksums {
-		//start validation of all checksums
-		wgChecksum := new(sync.WaitGroup)
-		wgChecksum.Add(numProc)
-		vcsChan := make(chan bool, numProc)
-		for i := 0; i < numProc; i++ {
-			//calculate start and end for the slices each go routine is given to validate
-			start := (len(recs) / numProc) * i
-			end := start + (len(recs) / numProc)
-			if i+1 == numProc {
-				//integer divisions might round up or down, so we make sure that we get the "real" end here
-				end = len(recs)
-			}
-			go validateChecksumsRoutine(wgChecksum, vcsChan, recs[start:end])
-		}
-
-		//check whether all checksums have been calculated as valid
-		wgChecksum.Wait()
-		close(vcsChan)
-		if len(vcsChan) != 0 {
-			for v := range vcsChan {
-				if !v {
-					err = errors.New("invalid checksums detected")
-					return h, err
-				}
-			}
-		}
-	}
-
-	//wait for the offset appending to finish. This usually takes longer than checksum calculation, so we run it in parallel:
-	wgOffset.Wait()
-
-	//calculate final data structure
-	var locData []chan []dataByte
-	for i := 0; i < numProc; i++ {
-		//calculate start and end for the slices each go routine is given to calculate the final data from
-		start := (len(recs) / numProc) * i
-		end := start + (len(recs) / numProc)
-		if i+1 == numProc {
-			//integer divisions might round up or down, so we make sure that we get the "real" end here
-			end = len(recs)
-		}
-		c := make(chan []dataByte, 1)
-		go calcDataRoutine(c, recs[start:end])
-		locData = append(locData, c)
-	}
-	//collect data from channels
-	for _, c := range locData {
-		for rec := range c {
-			for _, data := range rec {
-				val, exists := h[data.address]
-				//make sure no addresses are defined twice which would indicate a severe error
-				if exists {
-					err = errors.New("colliding address values at address " + fmt.Sprint(data.address) + " value1 " + fmt.Sprint(val) + " and value2 " + fmt.Sprint(data.value))
-					return h, err
-				}
-				h[data.address] = data.value
-			}
-		}
-	}
-
-	return h, nil
+	return d.b.Image()
 }
 
 // readFileToString returns a string by reading a document from a given filepath.
 func readFileToString(filepath string) (string, error) {
-	bytesString, err := os.ReadFile(filepath)
+	bytesString, err := fastio.ReadFile(filepath)
 	if err != nil {
 		err = errors.New("could not read file")
 		log.Err(err).Str("path", filepath)
 	}
-	text := string(bytesString)
-	return text, err
+	//view the bytes as string without copying the whole file
+	return bytesToString(bytesString), err
+}
+
+// bytesToString returns a string sharing the memory of b (no copy).
+// b must not be modified afterwards.
+func bytesToString(b []byte) string {
+	if len(b) == 0 {
+		return ""
+	}
+	return *(*string)(unsafe.Pointer(&b))
 }
 
 // ParseFromFile parses a hex file from a given filepath and return a hex struct containing all data as bytes with their addresses.
-func ParseFromFile(filepath string) (map[uint32]byte, error) {
-	var h map[uint32]byte
-	var text string
-	var err error
-
-	text, err = readFileToString(filepath)
+func ParseFromFile(filepath string) (*memory.Image, error) {
+	text, err := readFileToString(filepath)
 	if err != nil {
 		log.Err(err).Msg("hex test-file could not be read")
-		return h, err
+		return nil, err
 	}
-	//split the text into lines
-	lines := strings.Split(text, "\r\n")
-	if len(lines) == 1 {
-		//in case unix line terminator is used.
-		lines = strings.Split(text, "\n")
-	}
-	h, err = parseHex(lines)
+	h, err := decodeText(text)
 	if err != nil {
 		log.Err(err).Msg("failed parsing with error")
 		return h, err
 	}
 	return h, nil
-}
-
-// parseRecordRoutine calls the parseRecord method for each line given and return them via a channel.
-func parseRecordRoutine(c chan []*record, lines []string) {
-	var recs []*record
-forLoop:
-	for _, l := range lines {
-		if len(l) >= 11 {
-			r, err := parseRecord(l)
-			if err != nil {
-				log.Err(err)
-				break forLoop
-			}
-			recs = append(recs, r)
-		}
-	}
-	c <- recs
-	close(c)
 }
 
 // hexToByte converts a two character hexString to a single byte. fails if input is too long or not valid hex.

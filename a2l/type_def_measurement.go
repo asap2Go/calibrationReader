@@ -24,6 +24,8 @@ type typeDefMeasurement struct {
 	lowerLimitSet     bool
 	upperLimit        float64
 	upperLimitSet     bool
+	addressType       AddrTypeEnum
+	addressTypeSet    bool
 	bitMask           bitMask
 	bitOperation      bitOperation
 	byteOrder         ByteOrder
@@ -41,6 +43,15 @@ func parseTypeDefMeasurement(tok *tokenGenerator) (typeDefMeasurement, error) {
 forLoop:
 	for {
 		switch tok.next() {
+		case addressTypeToken:
+			tok.next()
+			tdm.addressType, err = parseAddrTypeEnum(tok)
+			if err != nil {
+				log.Err(err).Msg("typeDefMeasurement addressType could not be parsed")
+				break forLoop
+			}
+			tdm.addressTypeSet = true
+			log.Info().Msg("typeDefMeasurement addressType successfully parsed")
 		case bitMaskToken:
 			tdm.bitMask, err = parseBitMask(tok)
 			if err != nil {
@@ -135,6 +146,7 @@ forLoop:
 				log.Info().Msg("typeDefMeasurement datatype successfully parsed")
 			} else if !tdm.conversionSet {
 				tdm.conversion = tok.current()
+				tdm.conversionSet = true
 			} else if !tdm.resolutionSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 16)

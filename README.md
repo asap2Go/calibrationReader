@@ -11,12 +11,61 @@
 ## Current capablilites
  Right now the package can parse a2l-files as well as the corresponding IntelHex32 or Motorola S19 files. 
  And it is quite fast at that. Currently a real world A2L(80MB) with its corresponding Hex File(10MB) will be parsed in less than a second.
-### and what is still left to do
- The package still lacks the last bit of work which is implementing the methods for axis_pts, axis_descr, record_layout and fnc_values 
- in order to understand the memory layout and position of a specific characteristic.
- This currently worked on as everything else seems to be quite stable now.
- Once completely implemented version 1.0 will be released.
- 
+### Reading calibration values
+ Values of every CHARACTERISTIC, AXIS_PTS and BLOB can be decoded from the data file,
+ including axes and the conversion to physical values:
+
+ - RECORD_LAYOUT walk with positions, alignment (record layout / MOD_COMMON / defaults),
+   all byte orders, STATIC_RECORD_LAYOUT, pointer address types and RESERVED
+ - FNC_VALUES with ROW_DIR, COLUMN_DIR, ALTERNATE_WITH_X / _WITH_Y
+ - VALUE, VAL_BLK, CURVE, MAP, CUBOID, CUBE_4, CUBE_5, ASCII, BLOB
+ - STD_AXIS, COM_AXIS, FIX_AXIS (FIX_AXIS_PAR, _DIST, _LIST or OFFSET/SHIFT_OP/DIST_OP),
+   RES_AXIS (AXIS_RESCALE_X), CURVE_AXIS, DEPOSIT DIFFERENCE
+ - COMPU_METHOD: IDENTICAL, LINEAR, RAT_FUNC (inverted), FORM, TAB_INTP, TAB_NOINTP,
+   TAB_VERB (COMPU_VTAB and COMPU_VTAB_RANGE incl. default values)
+ - Formula evaluation according to appendix F (operators, functions, sysc(), min(), max())
+   for FORM and VIRTUAL_CHARACTERISTIC
+ - BIT_MASK
+
+ Values are verified against the CDFX file the ASAM demo container ships for
+ ASAP2_Demo_V171 (86 instances, from HEX and S19): 85 match.
+ The remaining one is a convention the standard leaves open: with INDEX_DECR the axis
+ points are stored with decreasing index. calibrationReader then also mirrors the
+ function values along that axis - for STD_AXIS and COM_AXIS alike. The reference tool
+ does so for curves and maps but not for the CUBOID `ASAM.C.CUBOID.COM_AXIS.FIX_AXIS.STD_AXIS`.
+
+ Not implemented: FNC_VALUES ALTERNATE_CURVES, TRANSFORMER (external DLLs),
+ evaluation of interp() in formulas of dependent characteristics, decoding of
+ MEASUREMENT values from a running ECU.
+
+### Changing calibration values
+ Values can be written back into the memory image and saved as a new data file:
+
+ - function values, STD_AXIS points, AXIS_PTS objects, texts of verbal tables and ASCII strings,
+   as physical or internal values
+ - checked before writing: number of values, data type range, limits, READ_ONLY, monotony of axis points
+ - DEPENDENT_CHARACTERISTICs of changed objects are recalculated
+ - the new file is a copy of the original in which only the records with changed bytes differ;
+   the original file is never overwritten
+
+ Not covered: changing the number of axis points, rescale axes, and the checksums an ECU
+ keeps over its calibration data.
+
+## Repository layout
+```
+calib_data.go, calib_values.go, save.go, object_lookup.go
+                 package calibrationReader: ReadCalibration, ReadValues, SaveData
+a2l/             data model and parser of the A2L (one file per keyword) and the
+                 decoding / encoding of values (values*.go), see a2l/doc.go
+ihex32/, srec19/ parsers for Intel HEX and Motorola S19
+memory/          the memory image both parsers produce
+internal/fastio/ parallel file reading
+cmd/a2lvalues/   dump all values of an A2L/HEX pair as JSON, quality report
+cmd/a2lset/      change values and write a new data file
+testing/         ASAM demo files used by the tests (each parser package has its own copy)
+vendor/          the dependencies, so the module builds without network access
+```
+
 ##  Usage
  This is only a preliminary explanation on how to access the datastructures 
  as the API will be formalized when version 1.0 releases with the full scope of the package implemented.
@@ -46,21 +95,46 @@
 
  and so on. 
 
- To access a specific memory location in the hex-file (contains a single byte):
+ The data of the hex/s19 file is kept as sorted, contiguous segments
+ (one byte of memory per data byte):
 
- `b, exists := calibrationData.Hex[12345]`
+ `b, exists := calibrationData.Memory.Byte(0x810000)`
+
+ `data, err := calibrationData.Memory.ReadBytes(0x810000, 16)` (read-only view into the image)
+
+ Code that still needs the former `map[uint32]byte` can call `calibrationData.HexMap()`.
+
+ To decode a calibration object (CHARACTERISTIC, AXIS_PTS or BLOB):
+
+ ```go
+ v, err := calibrationData.ReadValues("ASAM.C.MAP.STD_AXIS.STD_AXIS")
+ // v.Dims    -> [4 5]          (X first)
+ // v.Phys    -> physical values, flattened with X varying fastest
+ // v.Text    -> set for verbal conversions (TAB_VERB)
+ // v.Axes[i] -> axis points (Raw, Phys, Text) per dimension
+ ```
+
+ `calibrationData.ReadAllValues()` decodes every object and returns the failures separately.
+ The command `cmd/a2lvalues` dumps all values of an A2L/HEX pair as JSON.
+
+ To change a value and save the result:
+
+ ```go
+ m, _ := calibrationData.Module()
+ err := m.WritePhys("ASAM.C.SCALAR.UBYTE.IDENTICAL", calibrationData.Memory, []float64{42}, a2l.WriteOptions{})
+ changed, err := m.UpdateDependents(calibrationData.Memory, []string{"ASAM.C.SCALAR.UBYTE.IDENTICAL"}, a2l.WriteOptions{})
+ records, err := calibrationData.SaveData(hexFilePath, "new.hex")
+ ```
+
+ The command `cmd/a2lset` does the same from the command line.
  
-##  Test-Coverage
-Coverage was previously at upper 60s but has temporarily plummeted.
-60% includes all of the active paths in hex, s19 and a2l, 
-excluding error handling for every specific error possible.
-Because I recently started implementing reading characteristic values from hex the coverage keeps falling.
-This will only be a temporary issue as test files and test cases will be added after implementation.
-I'll cross verify the values against other knwon and "battle tested" parsers and 
-then implement testcases to check that calibrationReader gets to the same values as the other parser.
-However this will be done once the intial implementation is finished.
-It makes no sense to implement test cases just for test coverage's sake 
-until actual values can be read and cross verified.
+##  Tests
+ Besides the unit tests of the parsers, decoded values are compared with the CDFX file of
+ the ASAM demo container (`values_test.go`), and writing is checked by round trips: every
+ object written back with the values just read must leave the memory image unchanged, and
+ an unchanged image must reproduce the data file byte for byte (`write_test.go`).
+ Further data sets can be passed to both tests through the environment variables
+ `CDFX_SETS` and `ROUNDTRIP_PAIRS`.
 
  
 ##  Disclaimer
