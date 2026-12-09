@@ -357,3 +357,48 @@ func TestMeasurementInfo(t *testing.T) {
 		t.Error("missing measurement not reported")
 	}
 }
+
+// Cases from the List of Known Issues of MCD-2 MC 1.7.1: the standard's own
+// examples use keyword-like names (COMPU_METHOD BYTE / WORD, issue 3956), and
+// interp() positions may be written without decimal point (issue 3973).
+func TestKnownIssues(t *testing.T) {
+	m := parseSnippet(t, `
+/begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
+/begin COMPU_METHOD BYTE "Conversion method for BYTE" RAT_FUNC "%4.1" "V" COEFFS 0 2 0 0 0 1 /end COMPU_METHOD
+/begin COMPU_METHOD WORD "Conversion method for WORD" LINEAR "%4.1" "A" COEFFS_LINEAR 3 1 /end COMPU_METHOD
+/begin RECORD_LAYOUT UBYTE FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin RECORD_LAYOUT RL_C AXIS_PTS_X 1 UBYTE INDEX_INCR DIRECT FNC_VALUES 2 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin CHARACTERISTIC A "" VALUE 0x10 UBYTE 0 BYTE 0 255 /end CHARACTERISTIC
+/begin CHARACTERISTIC CURVE "" VALUE 0x10 UBYTE 0 WORD 0 255 /end CHARACTERISTIC
+/begin CHARACTERISTIC CU "" CURVE 0x20 RL_C 0 NO_COMPU_METHOD 0 255
+  /begin AXIS_DESCR STD_AXIS NO_INPUT_QUANTITY NO_COMPU_METHOD 3 0 255 /end AXIS_DESCR
+/end CHARACTERISTIC
+/begin CHARACTERISTIC DEP "" VALUE 0x11 UBYTE 0 NO_COMPU_METHOD 0 255
+  /begin DEPENDENT_CHARACTERISTIC "interp(X1, 5, 5)" CU /end DEPENDENT_CHARACTERISTIC
+/end CHARACTERISTIC
+`)
+	mem := testMem{0x10, []byte{10, 77, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 10, 20, 30}}
+	if v, err := m.ReadValues("A", mem); err != nil || v.Phys[0] != 5 || v.Unit != "V" {
+		t.Errorf("COMPU_METHOD BYTE: %v %q %v", v.Phys, v.Unit, err)
+	}
+	if v, err := m.ReadValues("CURVE", mem); err != nil || v.Phys[0] != 31 || v.Unit != "A" {
+		t.Errorf("COMPU_METHOD WORD: %v %q %v", v.Phys, v.Unit, err)
+	}
+	// the dependent value is read from memory; its formula is accepted
+	if v, err := m.ReadValues("DEP", mem); err != nil || v.Raw[0] != 77 {
+		t.Errorf("dependent: %v %v", v.Raw, err)
+	}
+	if errs := m.UnresolvedReferences(); len(errs) != 0 {
+		t.Errorf("unresolved: %v", errs)
+	}
+	for _, f := range []string{"interp(X1, 3.5)", "interp(X1, 3.5, 8)", "interp(X1, 1, 2, 3, 4, 5)"} {
+		if _, err := CompileFormula(f, nil); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+	for _, f := range []string{"interp(X1)", "interp(3, 4)", "interp(X1, 1, 2, 3, 4, 5, 6)"} {
+		if _, err := CompileFormula(f, nil); err == nil {
+			t.Errorf("%s accepted", f)
+		}
+	}
+}

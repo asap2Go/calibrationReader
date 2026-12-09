@@ -512,6 +512,34 @@ func (p *formulaParser) parseCall(fn string) (fexpr, error) {
 			return nil, err
 		}
 		return sub.root, nil
+	case "interp":
+		// interp(x, a [,b [,c [,d [,e]]]]) of DEPENDENT_CHARACTERISTIC formulas
+		// (appendix G): the value of curve/map x interpolated at the axis
+		// positions. Positions may be written without decimal point. The
+		// formula is accepted here; evaluating it needs the axes of x, which
+		// the reader does not do: dependent values are read from memory.
+		if p.tok.kind != tkIdent {
+			return nil, fmt.Errorf("formula %q: interp() expects a reference", p.src)
+		}
+		src := p.src
+		p.next()
+		n := 0
+		for p.tok.kind == tkOp && p.tok.text == "," {
+			p.next()
+			if _, err := p.parseLogOr(); err != nil {
+				return nil, err
+			}
+			n++
+		}
+		if n < 1 || n > 5 {
+			return nil, fmt.Errorf("formula %q: interp() expects 1 to 5 axis positions", src)
+		}
+		if err := p.expect(")"); err != nil {
+			return nil, err
+		}
+		return func(*fctx) (float64, error) {
+			return 0, fmt.Errorf("formula %q: interp() is not evaluated", src)
+		}, nil
 	case "min", "max":
 		if p.tok.kind != tkIdent {
 			return nil, fmt.Errorf("formula %q: %s() expects a reference", p.src, fn)
