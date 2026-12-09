@@ -35,8 +35,16 @@ func main() {
 	heapAfterParse := flag.String("heapprofile-parse", "", "write heap profile (inuse) right after parsing to file")
 	memRate := flag.Int("memprofilerate", 0, "runtime.MemProfileRate (0 = Go default 512 KiB)")
 	workers := flag.Int("workers", 0, "goroutines of the parallel A2L parser (0 = default)")
+	measurements := flag.Bool("measurements", false, "print conversion, unit and format of all MEASUREMENTs (needs only -a2l)")
 	flag.Parse()
 	a2l.SetParallelism(*workers)
+	if *measurements {
+		if err := printMeasurements(*a2lPath); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *memRate > 0 {
 		runtime.MemProfileRate = *memRate
 	}
@@ -128,4 +136,31 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// printMeasurements writes the MeasurementInfo of every MEASUREMENT as JSON.
+func printMeasurements(a2lPath string) error {
+	if a2lPath == "" {
+		return fmt.Errorf("-measurements needs -a2l")
+	}
+	a, err := a2l.ParseFromFile(a2lPath)
+	if err != nil {
+		return err
+	}
+	if len(a.Project.Modules) == 0 {
+		return fmt.Errorf("no MODULE in %s", a2lPath)
+	}
+	m := &a.Project.Modules[0]
+	names := m.MeasurementNames()
+	infos := make([]a2l.MeasurementInfo, 0, len(names))
+	for _, n := range names {
+		mi, err := m.MeasurementInfo(n)
+		if err != nil {
+			return err
+		}
+		infos = append(infos, mi)
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	return enc.Encode(map[string]any{"a2l": a2lPath, "measurements": infos})
 }

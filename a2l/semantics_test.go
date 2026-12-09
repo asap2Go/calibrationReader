@@ -292,3 +292,44 @@ func TestUnitsAndDefaultDeposit(t *testing.T) {
 		t.Errorf("DEPOSIT DIFFERENCE from MOD_COMMON: %v", v.Axes[0].Raw)
 	}
 }
+
+func TestMeasurementInfo(t *testing.T) {
+	m := parseSnippet(t, `
+/begin MEASUREMENT M_ID "identical" UBYTE CM_ID 1 0 0 255 ECU_ADDRESS 0x1000 /end MEASUREMENT
+/begin MEASUREMENT M_LIN "linear" UWORD CM_LIN 1 0 0 100 FORMAT "%6.3" PHYS_UNIT "bar" BIT_MASK 0x0FF0 /end MEASUREMENT
+/begin MEASUREMENT M_RAT "rat" SWORD CM_RAT 1 0 -50 150 /end MEASUREMENT
+/begin MEASUREMENT M_SQ "non linear" SWORD CM_SQ 1 0 0 1 /end MEASUREMENT
+/begin MEASUREMENT M_NO "none" UBYTE NO_COMPU_METHOD 1 0 0 255 /end MEASUREMENT
+/begin COMPU_METHOD CM_ID "" IDENTICAL "%3.0" "-" /end COMPU_METHOD
+/begin COMPU_METHOD CM_LIN "" LINEAR "%8.2" "V" COEFFS_LINEAR 0.5 -10 /end COMPU_METHOD
+/begin COMPU_METHOD CM_RAT "" RAT_FUNC "%8.4" "degC" COEFFS 0 2 100 0 0 1 /end COMPU_METHOD
+/begin COMPU_METHOD CM_SQ "" RAT_FUNC "%8.4" "" COEFFS 1 0 0 0 0 1 /end COMPU_METHOD
+`)
+	if got := m.MeasurementNames(); len(got) != 5 || got[0] != "M_ID" {
+		t.Fatalf("names: %v", got)
+	}
+	check := func(name string, linear bool, factor, offset float64, unit string, dec int) {
+		t.Helper()
+		mi, err := m.MeasurementInfo(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mi.Linear != linear || mi.Factor != factor || mi.Offset != offset || mi.Unit != unit || mi.Decimals != dec {
+			t.Errorf("%s: %+v", name, mi)
+		}
+	}
+	check("M_ID", true, 1, 0, "-", 0)
+	check("M_LIN", true, 0.5, -10, "bar", 3)  // FORMAT and PHYS_UNIT of the object win
+	check("M_RAT", true, 0.5, -50, "degC", 4) // raw = 2*phys + 100
+	check("M_SQ", false, 0, 0, "", 4)
+	check("M_NO", true, 1, 0, "", -1)
+	if mi, _ := m.MeasurementInfo("M_ID"); !mi.AddressSet || mi.Address != 0x1000 {
+		t.Errorf("address: %+v", mi)
+	}
+	if mi, _ := m.MeasurementInfo("M_LIN"); mi.BitMask != 0x0FF0 {
+		t.Errorf("bit mask: %+v", mi)
+	}
+	if _, err := m.MeasurementInfo("NOPE"); err == nil {
+		t.Error("missing measurement not reported")
+	}
+}
