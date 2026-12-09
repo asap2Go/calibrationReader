@@ -287,6 +287,37 @@ type memReader struct {
 	pos   uint32
 	// nearOffset is added to pointers inside records (ECU_CALIBRATION_OFFSET)
 	nearOffset uint32
+	// trace, when set, collects where every value (axis point, function
+	// value) is stored. readVal then returns the index into trace instead of
+	// the value, so the index travels through the same reordering as the
+	// value would and tells where each logical element lives.
+	trace *[]valueLoc
+}
+
+// valueLoc is the memory location of one stored value.
+type valueLoc struct {
+	addr  uint32
+	dt    DataTypeEnum
+	order ByteOrderEnum
+}
+
+// readVal reads one value of an object (as opposed to structural fields
+// such as NO_AXIS_PTS); see memReader.trace.
+func (r *memReader) readVal(dt DataTypeEnum) (float64, error) {
+	if r.trace == nil {
+		return r.read(dt)
+	}
+	size, class := dataTypeInfo(dt)
+	if size == 0 {
+		return 0, fmt.Errorf("unsupported datatype %q", dt)
+	}
+	r.alignTo(class)
+	if _, err := r.mem.ReadBytes(r.pos, size); err != nil {
+		return 0, err
+	}
+	*r.trace = append(*r.trace, valueLoc{r.pos, dt, r.order})
+	r.pos += size
+	return float64(len(*r.trace) - 1), nil
 }
 
 func pickAlign(rlSet bool, rlVal uint16, mcSet bool, mcVal uint16, def uint32) uint32 {
@@ -481,7 +512,7 @@ func (r *memReader) read(dt DataTypeEnum) (float64, error) {
 func (r *memReader) readN(dt DataTypeEnum, n int) ([]float64, error) {
 	out := make([]float64, n)
 	for i := range out {
-		v, err := r.read(dt)
+		v, err := r.readVal(dt)
 		if err != nil {
 			return nil, err
 		}
@@ -562,13 +593,13 @@ type layoutResult struct {
 // axisOrder overrides order for the axis points of a dimension (BYTE_ORDER
 // at AXIS_DESCR); empty entries use order.
 func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEnum, axisOrder [5]ByteOrderEnum, ndims int,
-	axisCount func(d int) int, maxPts [5]int, valBlkDims []int) (*layoutResult, error) {
+	axisCount func(d int) int, maxPts [5]int, valBlkDims []int, trace *[]valueLoc) (*layoutResult, error) {
 
 	if li.err != nil {
 		return nil, li.err
 	}
 	el, rl := li.el, li.rl
-	r := &memReader{mem: mem, align: &li.align, order: order, pos: addr, nearOffset: m.calibrationOffset()}
+	r := &memReader{mem: mem, align: &li.align, order: order, pos: addr, nearOffset: m.calibrationOffset(), trace: trace}
 	res := &layoutResult{}
 	for d := range res.noAxis {
 		res.noAxis[d] = -1
@@ -817,7 +848,7 @@ func (m *Module) readAlternate(r *memReader, rl *RecordLayout, e rlElement, act 
 	block := make([][]float64, nAx)
 	for i := 0; i < nAx; i++ {
 		readAx := func() error {
-			v, err := r.read(axDT)
+			v, err := r.readVal(axDT)
 			axis[i] = v
 			return err
 		}
@@ -937,6 +968,12 @@ func (m *Module) ReadBlob(name string, mem Memory) (CalibrationValues, error) {
 
 // ReadAxisPts decodes an AXIS_PTS object (common axis or rescale axis).
 func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error) {
+	return m.readAxisPts(name, mem, nil)
+}
+
+// readAxisPts decodes an AXIS_PTS object. With trace set, Raw holds trace
+// indices (see memReader.trace) and nothing is converted.
+func (m *Module) readAxisPts(name string, mem Memory, trace *[]valueLoc) (CalibrationValues, error) {
 	ap, ok := m.AxisPts[name]
 	if !ok {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %q not found", name)
@@ -950,11 +987,19 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
 	maxPts := [5]int{int(ap.maxAxisPoints)}
-	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), [5]ByteOrderEnum{}, 0, func(int) int { return -1 }, maxPts, nil)
+	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), [5]ByteOrderEnum{}, 0, func(int) int { return -1 }, maxPts, nil, trace)
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
 	cv := CalibrationValues{Name: name, Kind: "AXIS_PTS"}
+	if trace != nil {
+		if res.rescale != nil {
+			return cv, fmt.Errorf("AXIS_PTS %s: rescale axes cannot be written", name)
+		}
+		cv.Raw = res.axisRaw[0]
+		cv.Dims = []int{len(cv.Raw)}
+		return cv, nil
+	}
 	if res.rescale != nil {
 		cv.RescalePairs = res.rescale
 		for _, p := range res.rescale {
@@ -1060,6 +1105,13 @@ func (m *Module) ReadCharacteristic(name string, mem Memory) (CalibrationValues,
 }
 
 func (m *Module) readCharacteristic(name string, mem Memory, depth int) (CalibrationValues, error) {
+	return m.readCharacteristicT(name, mem, depth, nil)
+}
+
+// readCharacteristicT decodes a CHARACTERISTIC. With trace set, Raw and the
+// Raw of its STD_AXIS axes hold trace indices (see memReader.trace) and
+// nothing is masked or converted.
+func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *[]valueLoc) (CalibrationValues, error) {
 	c, ok := m.Characteristics[name]
 	if !ok {
 		return CalibrationValues{}, fmt.Errorf("CHARACTERISTIC %q not found", name)
@@ -1167,7 +1219,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 			axisOrder[d] = c.axisDescr[d].byteOrder.ByteOrder
 		}
 	}
-	res, err := m.walk(li, mem, addr, order, axisOrder, ndims, func(d int) int { return known[d] }, maxPts, valBlk)
+	res, err := m.walk(li, mem, addr, order, axisOrder, ndims, func(d int) int { return known[d] }, maxPts, valBlk, trace)
 	if err != nil {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 	}
@@ -1182,6 +1234,15 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		if res.axisDecr[d] || comDecr[d] {
 			cv.Raw = reverseAlong(cv.Raw, cv.Dims, d)
 		}
+	}
+	if trace != nil {
+		for d := 0; d < ndims; d++ {
+			if c.axisDescr[d].attribute == stdAxis {
+				axes[d].Raw = res.axisRaw[d]
+			}
+		}
+		cv.Axes = axes
+		return cv, nil
 	}
 	cv.Format, cv.Unit = m.displayFormat(c.format, c.physUnit, c.conversion)
 	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(c.lowerLimit, c.upperLimit, c.lowerLimitSet && c.upperLimitSet, c.extendedLimits)

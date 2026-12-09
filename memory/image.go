@@ -67,6 +67,21 @@ func (im *Image) ReadBytes(addr uint32, n uint32) ([]byte, error) {
 	return out, nil
 }
 
+// WriteBytes overwrites the bytes starting at addr. The whole range must be
+// contained in the image (possibly across adjacent segments); the image is
+// never grown and stays unchanged when the range is not contained.
+func (im *Image) WriteBytes(addr uint32, b []byte) error {
+	if im.Covered(addr, uint32(len(b))) != uint32(len(b)) {
+		return fmt.Errorf("address range 0x%X..0x%X not contained in data file", addr, uint64(addr)+uint64(len(b)))
+	}
+	for len(b) > 0 {
+		s := &im.Segments[im.find(addr)]
+		n := copy(s.Data[addr-s.Start:], b)
+		b, addr = b[n:], addr+uint32(n)
+	}
+	return nil
+}
+
 // Byte returns the byte at addr and whether the address is contained.
 func (im *Image) Byte(addr uint32) (byte, bool) {
 	i := im.find(addr)
