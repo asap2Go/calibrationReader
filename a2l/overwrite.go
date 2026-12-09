@@ -28,12 +28,6 @@ forLoop:
 	for {
 		switch tok.next() {
 		case conversionToken:
-			tok.next()
-			if tok.current() == emptyToken || isKeyword(tok.current()) {
-				err = errors.New("overwrite conversion: missing value before " + tok.current())
-				log.Err(err).Msg("overwrite conversion could not be parsed")
-				break forLoop
-			}
 			o.conversion = tok.current()
 			log.Info().Msg("overwrite conversion successfully parsed")
 		case extendedLimitsToken:
@@ -51,12 +45,6 @@ forLoop:
 			}
 			log.Info().Msg("overwrite format successfully parsed")
 		case inputQuantityToken:
-			tok.next()
-			if tok.current() == emptyToken || isKeyword(tok.current()) {
-				err = errors.New("overwrite inputQuantity: missing value before " + tok.current())
-				log.Err(err).Msg("overwrite inputQuantity could not be parsed")
-				break forLoop
-			}
 			o.inputQuantity = tok.current()
 			log.Info().Msg("overwrite inputQuantity successfully parsed")
 		case limitsToken:

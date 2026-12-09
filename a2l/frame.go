@@ -51,10 +51,8 @@ forLoop:
 				break forLoop
 			} else if !f.nameSet {
 				f.name = tok.current()
-				f.nameSet = true
 			} else if !f.longIdentifierSet {
 				f.longIdentifier = tok.current()
-				f.longIdentifierSet = true
 			} else if !f.scalingUnitSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 16)
@@ -63,7 +61,6 @@ forLoop:
 					break forLoop
 				}
 				f.scalingUnit = uint16(buf)
-				f.scalingUnitSet = true
 			} else if !f.rateSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 32)
@@ -72,7 +69,6 @@ forLoop:
 					break forLoop
 				}
 				f.rate = uint32(buf)
-				f.rateSet = true
 			}
 		}
 	}

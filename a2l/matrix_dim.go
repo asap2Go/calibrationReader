@@ -61,7 +61,6 @@ forLoop:
 				break forLoop
 			}
 			md.DimY = uint16(buf)
-			md.DimYSet = true
 			log.Info().Msg("matrixDim yDim successfully parsed")
 		} else if !md.DimZSet {
 			var buf uint64
@@ -71,7 +70,6 @@ forLoop:
 				break forLoop
 			}
 			md.DimZ = uint16(buf)
-			md.DimZSet = true
 			log.Info().Msg("matrixDim zDim successfully parsed")
 		} else if !md.Dim4Set {
 			var buf uint64
@@ -81,7 +79,6 @@ forLoop:
 				break forLoop
 			}
 			md.Dim4 = uint16(buf)
-			md.Dim4Set = true
 			log.Info().Msg("matrixDim 4Dim successfully parsed")
 		} else if !md.Dim5Set {
 			var buf uint64
@@ -91,7 +88,6 @@ forLoop:
 				break forLoop
 			}
 			md.Dim5 = uint16(buf)
-			md.Dim5Set = true
 			log.Info().Msg("matrixDim 5Dim successfully parsed")
 			break forLoop
 		}

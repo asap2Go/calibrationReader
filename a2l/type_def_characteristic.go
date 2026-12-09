@@ -74,21 +74,12 @@ forLoop:
 			}
 			log.Info().Msg("typeDefCharacteristic discrete successfully parsed")
 		case displayIdentifierToken:
-			// not part of TYPEDEF_CHARACTERISTIC in the standard; consumed to stay tolerant
-			_, err = parseDisplayIdentifier(tok)
-			if err != nil {
-				log.Err(err).Msg("typeDefCharacteristic displayIdentifier could not be parsed")
-				break forLoop
-			}
-			log.Info().Msg("typeDefCharacteristic displayIdentifier successfully parsed")
-		case encodingToken:
-			tok.next()
 			tdc.encoding, err = parseEncodingEnum(tok)
 			if err != nil {
 				log.Err(err).Msg("typeDefCharacteristic encoding could not be parsed")
 				break forLoop
 			}
-			log.Info().Msg("typeDefCharacteristic encoding successfully parsed")
+			log.Info().Msg("typeDefCharacteristic displayIdentifier successfully parsed")
 		case extendedLimitsToken:
 			tdc.extendedLimits, err = parseExtendedLimits(tok)
 			if err != nil {

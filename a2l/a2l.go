@@ -1,18 +1,16 @@
 package a2l
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
-	"unsafe"
 
-	"github.com/asap2Go/calibrationReader/internal/fastio"
 	"github.com/rs/zerolog/log"
 )
 
@@ -22,23 +20,10 @@ var (
 	//deactivate for debugging.
 	useMultithreading = true
 	//numProc is used to set the amount of goroutines in case useMultithreading is true.
-	//It defaults to 2 per usable logical CPU (GOMAXPROCS); see SetParallelism.
-	numProc = defaultParallelism()
+	//numProc = runtime.NumCPU() * 1 has proven to be reliably fast for different cpu models.
+	//factors above 4 will generally lead to severe performance degredation due to channel and locking overhead.
+	numProc = runtime.NumCPU() * 2
 )
-
-func defaultParallelism() int {
-	return runtime.GOMAXPROCS(0) * 2
-}
-
-// SetParallelism sets the number of goroutines the parser uses for the
-// parallel tokenizer and module parser. n <= 0 restores the default.
-// It must not be called while a file is being parsed.
-func SetParallelism(n int) {
-	if n <= 0 {
-		n = defaultParallelism()
-	}
-	numProc = n
-}
 
 // A2L is the main struct returned by the a2l package.
 // it contains all datatypes parsed from the .a2l file
@@ -81,16 +66,13 @@ func ParseFromFile(filepath string) (A2L, error) {
 		return a, err
 	}
 	//divide a2l file into individual tokens
-	tg, err = buildTokenGenerator(text, true)
+	tg, err = buildTokenGeneratorFromString(text)
 	if err != nil {
 		log.Err(err).Msg("could not create tokens from a2l file:")
 		return a, err
 	}
 	//then parse the tokens created by the tokenizer
 	a, err = parseA2l(&tg)
-	//the token list is a package global; release it so it does not keep
-	//several MB of token headers alive for the lifetime of the program
-	releaseTokens()
 	if err != nil {
 		log.Err(err).Msg("failed parsing with error:")
 		return a, err
@@ -150,54 +132,23 @@ forLoop:
 
 // readFileToString opens and reads a file, then returns a string value
 func readFileToString(filepath string) (string, error) {
-	bytesString, err := fastio.ReadFile(filepath)
+	bytesString, err := os.ReadFile(filepath)
 	if err != nil {
 		return "", err
 	}
-	cleanedStr := cleanBytesString(toUTF8(bytesString))
+	cleanedStr := cleanBytesString(bytesString)
 	return cleanedStr, nil
 }
 
-// cleanBytesString removes escaped characters (backslash plus the following
-// character, as the former regexp `\\.` -> "" did, except before a newline)
-// and unprintable characters at both ends. It works in place and returns a
-// string that shares bs: the caller must not use bs afterwards.
 func cleanBytesString(bs []byte) string {
-	if bytes.IndexByte(bs, '\\') >= 0 {
-		w, i := 0, 0
-		for {
-			j := bytes.IndexByte(bs[i:], '\\')
-			if j < 0 {
-				w += copy(bs[w:], bs[i:])
-				break
-			}
-			w += copy(bs[w:], bs[i:i+j])
-			i += j
-			if i+1 < len(bs) && bs[i+1] != '\n' {
-				_, size := utf8.DecodeRune(bs[i+1:])
-				i += 1 + size
-			} else {
-				bs[w] = bs[i]
-				w++
-				i++
-			}
-		}
-		bs = bs[:w]
-	}
-	//view the bytes as string without copying the whole file
-	str := bytesToString(bs)
+	//remove escaped characters
+	re := regexp.MustCompile(`\\.`)
+	escapedBytesString := re.ReplaceAll(bs, []byte("$1"))
+	//convert byte array to string
+	str := string(escapedBytesString)
 	//remove unprintable chars at the start and end of the a2l file
 	str = strings.TrimFunc(str, func(r rune) bool {
 		return !unicode.IsGraphic(r)
 	})
 	return str
-}
-
-// bytesToString returns a string sharing the memory of b (no copy).
-// b must not be modified afterwards.
-func bytesToString(b []byte) string {
-	if len(b) == 0 {
-		return ""
-	}
-	return *(*string)(unsafe.Pointer(&b))
 }

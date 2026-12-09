@@ -64,7 +64,6 @@ type axisPts struct {
 	guardRails          guardRailsKeyword
 	ifData              []IfData
 	monotony            Monotony
-	maxRefresh          MaxRefresh
 	modelLink           modelLink
 	physUnit            physUnit
 	readOnly            readOnlyKeyword
@@ -162,13 +161,6 @@ forLoop:
 			}
 			ap.ifData = append(ap.ifData, buf)
 			log.Info().Msg("axisPts ifData successfully parsed")
-		case maxRefreshToken:
-			ap.maxRefresh, err = parseMaxRefresh(tok)
-			if err != nil {
-				log.Err(err).Msg("axisPts maxRefresh could not be parsed")
-				break forLoop
-			}
-			log.Info().Msg("axisPts maxRefresh successfully parsed")
 		case modelLinkToken:
 			ap.modelLink, err = parseModelLink(tok)
 			if err != nil {

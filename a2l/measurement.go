@@ -25,8 +25,6 @@ type measurement struct {
 	upperLimit          float64
 	upperLimitSet       bool
 	annotation          []annotation
-	addressType         AddrTypeEnum
-	addressTypeSet      bool
 	arraySize           arraySize
 	bitMask             bitMask
 	bitOperation        bitOperation
@@ -65,15 +63,6 @@ forLoop:
 			}
 			m.annotation = append(m.annotation, buf)
 			log.Info().Msg("measurement annotation successfully parsed")
-		case addressTypeToken:
-			tok.next()
-			m.addressType, err = parseAddrTypeEnum(tok)
-			if err != nil {
-				log.Err(err).Msg("measurement addressType could not be parsed")
-				break forLoop
-			}
-			m.addressTypeSet = true
-			log.Info().Msg("measurement addressType successfully parsed")
 		case arraySizeToken:
 			m.arraySize, err = parseArraySize(tok)
 			if err != nil {
@@ -254,7 +243,6 @@ forLoop:
 				log.Info().Msg("measurement datatype successfully parsed")
 			} else if !m.conversionSet {
 				m.conversion = tok.current()
-				m.conversionSet = true
 			} else if !m.resolutionSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 16)

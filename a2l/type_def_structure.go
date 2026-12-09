@@ -27,7 +27,6 @@ forLoop:
 	for {
 		switch tok.next() {
 		case addressTypeToken:
-			tok.next()
 			tds.addressType, err = parseAddrTypeEnum(tok)
 			if err != nil {
 				log.Err(err).Msg("typeDefStructure addressType could not be parsed")

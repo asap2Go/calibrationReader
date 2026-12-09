@@ -46,8 +46,6 @@ type RecordLayout struct {
 	Offset4              Offset4
 	Offset5              Offset5
 	Reserved             Reserved
-	// ReservedList holds all RESERVED entries; RECORD_LAYOUT may contain several.
-	ReservedList         []Reserved
 	RipAddrW             RipAddrW
 	RipAddrX             ripAddrX
 	RipAddrY             RipAddrY
@@ -329,7 +327,6 @@ forLoop:
 			log.Info().Msg("recordLayout offset5 successfully parsed")
 		case reservedToken:
 			rl.Reserved, err = parseReserved(tok)
-			rl.ReservedList = append(rl.ReservedList, rl.Reserved)
 			if err != nil {
 				log.Err(err).Msg("recordLayout reserved could not be parsed")
 				break forLoop

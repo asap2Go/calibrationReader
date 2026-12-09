@@ -262,8 +262,6 @@ func parseAddrTypeEnum(tok *tokenGenerator) (AddrTypeEnum, error) {
 		a = PWORD
 	case plongToken:
 		a = PLONG
-	case plonLongToken:
-		a = PLONGLONG
 	case directToken:
 		a = DIRECT
 	default:

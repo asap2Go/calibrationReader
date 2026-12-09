@@ -64,8 +64,8 @@ forLoop:
 				log.Info().Msg("unit name successfully parsed")
 			} else if !u.longIdentifierSet {
 				u.longIdentifier = tok.current()
-				u.longIdentifierSet = true
-				log.Info().Msg("unit longIdentifier successfully parsed")
+				u.nameSet = true
+				log.Info().Msg("unit name successfully parsed")
 			} else if !u.displaySet {
 				u.display = tok.current()
 				u.displaySet = true

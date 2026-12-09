@@ -21,11 +21,10 @@ type instance struct {
 	displayIdentifier   DisplayIdentifier
 	ecuAddressExtension ecuAddressExtension
 	ifData              []IfData
-	layout              layout
 	matrixDim           MatrixDim
 	maxRefresh          MaxRefresh
 	modelLink           modelLink
-	overwrite           []overwrite
+	overwrite           overwrite
 	readWrite           readWriteKeyword
 	symbolLink          symbolLink
 }
@@ -46,7 +45,6 @@ forLoop:
 			i.annotation = append(i.annotation, buf)
 			log.Info().Msg("instance annotation successfully parsed")
 		case addressTypeToken:
-			tok.next()
 			i.addressType, err = parseAddrTypeEnum(tok)
 			if err != nil {
 				log.Err(err).Msg("instance addressType could not be parsed")
@@ -83,13 +81,6 @@ forLoop:
 			}
 			i.ifData = append(i.ifData, buf)
 			log.Info().Msg("instance ifData successfully parsed")
-		case layoutToken:
-			i.layout, err = parseLayout(tok)
-			if err != nil {
-				log.Err(err).Msg("instance layout could not be parsed")
-				break forLoop
-			}
-			log.Info().Msg("instance layout successfully parsed")
 		case matrixDimToken:
 			i.matrixDim, err = parseMatrixDim(tok)
 			if err != nil {
@@ -112,13 +103,11 @@ forLoop:
 			}
 			log.Info().Msg("instance modelLink successfully parsed")
 		case beginOverwriteToken:
-			var ow overwrite
-			ow, err = parseOverwrite(tok)
+			i.overwrite, err = parseOverwrite(tok)
 			if err != nil {
 				log.Err(err).Msg("instance overwrite could not be parsed")
 				break forLoop
 			}
-			i.overwrite = append(i.overwrite, ow)
 			log.Info().Msg("instance overwrite successfully parsed")
 		case readWriteToken:
 			i.readWrite, err = parseReadWrite(tok)
