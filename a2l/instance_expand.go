@@ -75,13 +75,18 @@ func (m *Module) resolvePath(p addrPath, mem Memory) (uint32, error) {
 	return a, nil
 }
 
-// objectAddress returns the address of a calibration object; objects of
-// instances with pointers in their path are resolved through mem.
+// objectAddress returns the address of a calibration object including
+// ECU_CALIBRATION_OFFSET; objects of instances with pointers in their path
+// are resolved through mem.
 func (m *Module) objectAddress(name, addr string, mem Memory) (uint32, error) {
+	var a uint32
+	var err error
 	if p, ok := m.instancePaths[name]; ok {
-		return m.resolvePath(p, mem)
+		a, err = m.resolvePath(p, mem)
+	} else {
+		a, err = parseAddress(addr)
 	}
-	return parseAddress(addr)
+	return a + m.calibrationOffset(), err
 }
 
 // InstanceOf returns the INSTANCE an object was created from.

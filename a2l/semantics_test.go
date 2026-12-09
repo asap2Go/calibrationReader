@@ -250,18 +250,42 @@ func TestUnresolvedReferences(t *testing.T) {
 }
 
 // ECU_CALIBRATION_OFFSET is added to near pointers inside records.
-func TestEcuCalibrationOffsetNearPointer(t *testing.T) {
+func TestEcuCalibrationOffset(t *testing.T) {
 	m := parseSnippet(t, `
 /begin MOD_PAR "" ECU_CALIBRATION_OFFSET 0x1000 /end MOD_PAR
 /begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
 /begin RECORD_LAYOUT RL_P FNC_VALUES 1 UBYTE ROW_DIR PWORD /end RECORD_LAYOUT
-/begin CHARACTERISTIC K "" VALUE 0x1000 RL_P 0 NO_COMPU_METHOD 0 255 /end CHARACTERISTIC
+/begin RECORD_LAYOUT RL_D FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin CHARACTERISTIC K "" VALUE 0x0 RL_P 0 NO_COMPU_METHOD 0 255 /end CHARACTERISTIC
+/begin CHARACTERISTIC D "" VALUE 0x4 RL_D 0 NO_COMPU_METHOD 0 255 /end CHARACTERISTIC
 `)
-	mem := testMem{0x1000, []byte{0x05, 0x00, 0, 0, 0, 42}} // near pointer 0x0005 -> 0x1005
-	v, err := m.ReadValues("K", mem)
-	if err != nil || v.Raw[0] != 42 {
-		t.Fatalf("%v %v", v.Raw, err)
+	// K: object at 0x0 + 0x1000, near pointer 0x0005 -> 0x1005; D: 0x4 + 0x1000
+	mem := testMem{0x1000, []byte{0x05, 0x00, 0, 0, 7, 42}}
+	if v, err := m.ReadValues("K", mem); err != nil || v.Raw[0] != 42 {
+		t.Fatalf("near pointer: %v %v", v.Raw, err)
 	}
+	if v, err := m.ReadValues("D", mem); err != nil || v.Raw[0] != 7 {
+		t.Fatalf("object address: %v %v", v.Raw, err)
+	}
+}
+
+// BIT_MASK keeps the data type: no sign extension of a masked field.
+func TestBitMaskSigned(t *testing.T) {
+	check := func(dt DataTypeEnum, mask string, in, want float64) {
+		t.Helper()
+		raw := []float64{in}
+		if err := applyBitMask(raw, mask, dt); err != nil || raw[0] != want {
+			t.Errorf("%s mask %s on %v: got %v, want %v (%v)", dt, mask, in, raw[0], want, err)
+		}
+	}
+	check(SWORD, "0xFFFF", -1, -1)      // full-width mask keeps the sign
+	check(SWORD, "0x0FF0", 0x0FF0, 255) // field with top bit set stays positive
+	check(SWORD, "0xFF00", -256, 255)   // 0xFF00 -> shifted field 0xFF
+	check(SBYTE, "0x80", -128, 1)
+	check(UWORD, "0xFFFF", 65535, 65535)
+	check(SLONG, "0xFFFFFFFF", -2, -2)
+	check(AInt64, "0xFFFFFFFFFFFFFFFF", -3, -3)
+	check(UBYTE, "0x0C", 0xBA, 2)
 }
 
 // PHYS_UNIT at the object wins over the COMPU_METHOD; REF_UNIT is used when

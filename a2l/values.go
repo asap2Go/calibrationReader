@@ -1014,9 +1014,11 @@ func (m *Module) convertAll(cm string, raw []float64) ([]float64, []string, erro
 	return phys, text, nil
 }
 
-// applyBitMask masks and right-aligns the raw values. For signed data types the
-// masked field is sign-extended from its highest bit, so a full-width mask
-// (e.g. 0xFFFF on SWORD) leaves negative values unchanged.
+// applyBitMask masks the raw values and shifts them right by the position of
+// the lowest mask bit (BIT_MASK). The result keeps the data type of the
+// object: a signed value stays negative only when the mask leaves its sign
+// bit in place (e.g. 0xFFFF on SWORD). A masked field is not sign-extended
+// by itself; the standard reserves that for BIT_OPERATION SIGN_EXTEND.
 func applyBitMask(raw []float64, mask string, dt DataTypeEnum) error {
 	mk, err := strconv.ParseUint(strings.TrimSpace(mask), 0, 64)
 	if err != nil {
@@ -1029,16 +1031,22 @@ func applyBitMask(raw []float64, mask string, dt DataTypeEnum) error {
 	for (mk>>shift)&1 == 0 {
 		shift++
 	}
-	signed := dt == SBYTE || dt == SWORD || dt == SLONG || dt == AInt64
-	top := uint(63)
-	for (mk>>top)&1 == 0 {
-		top--
+	bits := uint(DataTypeSize(dt)) * 8
+	if bits == 0 || bits > 64 {
+		bits = 64
 	}
-	width := top - shift + 1
+	width := ^uint64(0)
+	if bits < 64 {
+		width = 1<<bits - 1
+	}
+	signed := dt == SBYTE || dt == SWORD || dt == SLONG || dt == AInt64
 	for i, v := range raw {
-		u := (uint64(int64(v)) & mk) >> shift
-		if signed && width < 64 && u&(1<<(width-1)) != 0 {
-			raw[i] = float64(int64(u | ^uint64(0)<<width))
+		u := (uint64(int64(v)) & width & mk) >> shift
+		if signed && u&(1<<(bits-1)) != 0 {
+			if bits < 64 {
+				u |= ^uint64(0) << bits
+			}
+			raw[i] = float64(int64(u))
 			continue
 		}
 		raw[i] = float64(u)
@@ -1487,11 +1495,11 @@ func latin1ToUTF8(b []byte) string {
 	return string(r)
 }
 
-// calibrationOffset is ECU_CALIBRATION_OFFSET (MOD_PAR): the standard
-// describes it for near pointers inside calibration objects, from which the
-// absolute address is the pointer plus this offset. It is applied to the
-// pointers of record layout elements (AXIS_PTS_X, FNC_VALUES, ... with
-// PBYTE/PWORD/PLONG/PLONGLONG addressing), not to the object addresses.
+// calibrationOffset is ECU_CALIBRATION_OFFSET (MOD_PAR), the offset "that
+// has to be added to each address of a characteristic". It is added to the
+// address of every calibration object and to the near pointers inside
+// records (AXIS_PTS_X, FNC_VALUES, ... with PBYTE/PWORD/PLONG/PLONGLONG
+// addressing).
 func (m *Module) calibrationOffset() uint32 {
 	o := m.ModPar.ecuCalibrationOffset
 	if !o.offsetSet {
