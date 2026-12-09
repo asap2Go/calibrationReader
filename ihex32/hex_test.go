@@ -19,7 +19,7 @@ func TestParseFromFile(t *testing.T) {
 	hexPath := "testing/ASAP2_Demo_V171.hex"
 	h, err := ParseFromFile(hexPath)
 	if err == nil {
-		if len(h) != 137324 {
+		if h.Size() != 137324 {
 			err = errors.New("wrong length of dataset")
 			t.Fatalf("failed parsing with error: %s.", err)
 		}
@@ -54,8 +54,8 @@ func FuzzParseHex(f *testing.F) {
 			}
 			if !exists {
 				errList = append(errList, err)
-				fmt.Println(len(h))
-				log.Err(err).Msg("could not parse hex-file with length " + strconv.Itoa(len(h)))
+				fmt.Println(h.Size())
+				log.Err(err).Msg("could not parse hex-file with length " + strconv.Itoa(h.Size()))
 				log.Err(err).Msg(orig)
 			}
 		}
@@ -72,7 +72,7 @@ func BenchmarkParseFromFile(b *testing.B) {
 		h, err := ParseFromFile(hexPath)
 		if err != nil {
 			log.Err(err).Msg("failed parsing with error:")
-			log.Info().Msg("length of data in hex file: " + fmt.Sprint(len(h)))
+			log.Info().Msg("length of data in hex file: " + fmt.Sprint(h.Size()))
 		}
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
