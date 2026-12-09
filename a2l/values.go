@@ -1014,7 +1014,10 @@ func (m *Module) convertAll(cm string, raw []float64) ([]float64, []string, erro
 	return phys, text, nil
 }
 
-func applyBitMask(raw []float64, mask string) error {
+// applyBitMask masks and right-aligns the raw values. For signed data types the
+// masked field is sign-extended from its highest bit, so a full-width mask
+// (e.g. 0xFFFF on SWORD) leaves negative values unchanged.
+func applyBitMask(raw []float64, mask string, dt DataTypeEnum) error {
 	mk, err := strconv.ParseUint(strings.TrimSpace(mask), 0, 64)
 	if err != nil {
 		return fmt.Errorf("invalid BIT_MASK %q", mask)
@@ -1026,8 +1029,19 @@ func applyBitMask(raw []float64, mask string) error {
 	for (mk>>shift)&1 == 0 {
 		shift++
 	}
+	signed := dt == SBYTE || dt == SWORD || dt == SLONG || dt == AInt64
+	top := uint(63)
+	for (mk>>top)&1 == 0 {
+		top--
+	}
+	width := top - shift + 1
 	for i, v := range raw {
-		raw[i] = float64((uint64(int64(v)) & mk) >> shift)
+		u := (uint64(int64(v)) & mk) >> shift
+		if signed && width < 64 && u&(1<<(width-1)) != 0 {
+			raw[i] = float64(int64(u | ^uint64(0)<<width))
+			continue
+		}
+		raw[i] = float64(u)
 	}
 	return nil
 }
@@ -1127,6 +1141,8 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 			}
 			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Phys: cu.Phys, Text: cu.Text}
 			known[d] = len(cu.Phys)
+			// like COM_AXIS: the curve's own axis order carries over
+			comDecr[d] = cu.decreasing
 		case fixAxis:
 			if raw := fixAxisPoints(ad); raw != nil {
 				axes[d].Raw = raw
@@ -1151,6 +1167,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %s has no FNC_VALUES", name, li.rl.Name)
 	}
 	cv.Dims, cv.Raw = res.dims, res.fncRaw
+	cv.decreasing = ndims == 1 && res.axisDecr[0]
 	// Axis points deposited with decreasing index imply that the function
 	// values are deposited in decreasing order along that axis as well.
 	for d := 0; d < ndims; d++ {
@@ -1161,7 +1178,7 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 	cv.Format, cv.Unit = m.displayFormat(c.format, c.physUnit, c.conversion)
 	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(c.lowerLimit, c.upperLimit, c.lowerLimitSet && c.upperLimitSet, c.extendedLimits)
 	if c.bitMask.maskSet {
-		if err := applyBitMask(cv.Raw, c.bitMask.mask); err != nil {
+		if err := applyBitMask(cv.Raw, c.bitMask.mask, li.rl.FncValues.Datatype); err != nil {
 			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 		}
 	}
@@ -1393,6 +1410,25 @@ func (m *Module) formula(src string) (*CompiledFormula, error) {
 // A2L file without byte order mark. The string ends at the first NUL
 // character. bytes is the raw content up to that terminator.
 func decodeString(b []byte, enc encodingEnum, order ByteOrderEnum) (string, []byte) {
+	// The spec leaves the byte order of UTF-16/UTF-32 strings open. The ASAM
+	// CDF 2.1 reference data stores them big-endian on a MSB_LAST ECU, which
+	// is also the Unicode default without byte order mark. A BOM overrides it.
+	switch enc {
+	case UTF16:
+		order = MsbFirst
+		if len(b) >= 2 && b[0] == 0xFF && b[1] == 0xFE {
+			order, b = MsbLast, b[2:]
+		} else if len(b) >= 2 && b[0] == 0xFE && b[1] == 0xFF {
+			b = b[2:]
+		}
+	case UTF32:
+		order = MsbFirst
+		if len(b) >= 4 && b[0] == 0xFF && b[1] == 0xFE && b[2] == 0 && b[3] == 0 {
+			order, b = MsbLast, b[4:]
+		} else if len(b) >= 4 && b[0] == 0 && b[1] == 0 && b[2] == 0xFE && b[3] == 0xFF {
+			b = b[4:]
+		}
+	}
 	unit := 1
 	switch enc {
 	case UTF16:

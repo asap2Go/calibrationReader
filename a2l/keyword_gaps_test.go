@@ -147,11 +147,19 @@ func TestDecodeStringEncodings(t *testing.T) {
 	if s, _ := decodeString([]byte("ab\xb0\x00zz"), undefinedEncoding, MsbLast); s != "ab°" {
 		t.Errorf("8 bit: %q", s)
 	}
-	if s, _ := decodeString([]byte{'a', 0, 0xb0, 0, 0, 0, 'x', 0}, UTF16, MsbLast); s != "a°" {
-		t.Errorf("utf16 intel: %q", s)
+	// UTF-16/32 without BOM are big-endian regardless of the ECU byte order
+	// (as in the ASAM CDF 2.1 demo); a BOM selects the order explicitly.
+	if s, _ := decodeString([]byte{0, 'a', 0, 0xb0, 0, 0, 0, 'x'}, UTF16, MsbLast); s != "a°" {
+		t.Errorf("utf16 default: %q", s)
 	}
-	if s, _ := decodeString([]byte{0, 0, 0, 'a', 0, 0, 0x20, 0xAC}, UTF32, MsbFirst); s != "a€" {
-		t.Errorf("utf32 motorola: %q", s)
+	if s, _ := decodeString([]byte{0xFF, 0xFE, 'a', 0, 0xb0, 0, 0, 0}, UTF16, MsbFirst); s != "a°" {
+		t.Errorf("utf16 LE BOM: %q", s)
+	}
+	if s, _ := decodeString([]byte{0, 0, 0, 'a', 0, 0, 0x20, 0xAC}, UTF32, MsbLast); s != "a€" {
+		t.Errorf("utf32 default: %q", s)
+	}
+	if s, _ := decodeString([]byte{0xFF, 0xFE, 0, 0, 'a', 0, 0, 0, 0xAC, 0x20, 0, 0}, UTF32, MsbFirst); s != "a€" {
+		t.Errorf("utf32 LE BOM: %q", s)
 	}
 	if s, _ := decodeString([]byte("h\xc3\xa4\x00"), UTF8, MsbLast); s != "hä" {
 		t.Errorf("utf8: %q", s)

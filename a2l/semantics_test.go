@@ -178,7 +178,7 @@ func TestInstanceExpansion(t *testing.T) {
 	}
 	check("S[0].a", []float64{100}, []float64{100})
 	check("S[1].a", []float64{101}, []float64{202}) // OVERWRITE CONVERSION
-	check("S[1].m[1][0]", []float64{11}, nil)        // COLUMN_DIR: m[1][0] is the 2nd cell
+	check("S[1].m[1][0]", []float64{11}, nil)       // COLUMN_DIR: m[1][0] is the 2nd cell
 	check("S[1].ax", []float64{2, 3, 4}, nil)
 	check("P", []float64{0x4321}, nil) // ADDRESS_TYPE PWORD
 	if in, ok := m.InstanceOf("S[1].ax"); !ok || in != "S" {
