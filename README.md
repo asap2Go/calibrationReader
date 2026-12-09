@@ -34,8 +34,37 @@
  function values along that axis - for STD_AXIS and COM_AXIS alike. The reference tool
  does so for curves and maps but not for the CUBOID `ASAM.C.CUBOID.COM_AXIS.FIX_AXIS.STD_AXIS`.
 
- Not implemented yet: FNC_VALUES ALTERNATE_CURVES, TRANSFORMER (external DLLs),
- STATUS_STRING_REF, interp() in extended formulas.
+ Not implemented: FNC_VALUES ALTERNATE_CURVES, TRANSFORMER (external DLLs),
+ evaluation of interp() in formulas of dependent characteristics, decoding of
+ MEASUREMENT values from a running ECU.
+
+### Changing calibration values
+ Values can be written back into the memory image and saved as a new data file:
+
+ - function values, STD_AXIS points, AXIS_PTS objects, texts of verbal tables and ASCII strings,
+   as physical or internal values
+ - checked before writing: number of values, data type range, limits, READ_ONLY, monotony of axis points
+ - DEPENDENT_CHARACTERISTICs of changed objects are recalculated
+ - the new file is a copy of the original in which only the records with changed bytes differ;
+   the original file is never overwritten
+
+ Not covered: changing the number of axis points, rescale axes, and the checksums an ECU
+ keeps over its calibration data.
+
+## Repository layout
+```
+calib_data.go, calib_values.go, save.go, object_lookup.go
+                 package calibrationReader: ReadCalibration, ReadValues, SaveData
+a2l/             data model and parser of the A2L (one file per keyword) and the
+                 decoding / encoding of values (values*.go), see a2l/doc.go
+ihex32/, srec19/ parsers for Intel HEX and Motorola S19
+memory/          the memory image both parsers produce
+internal/fastio/ parallel file reading
+cmd/a2lvalues/   dump all values of an A2L/HEX pair as JSON, quality report
+cmd/a2lset/      change values and write a new data file
+testing/         ASAM demo files used by the tests (each parser package has its own copy)
+vendor/          the dependencies, so the module builds without network access
+```
 
 ##  Usage
  This is only a preliminary explanation on how to access the datastructures 
@@ -87,18 +116,25 @@
 
  `calibrationData.ReadAllValues()` decodes every object and returns the failures separately.
  The command `cmd/a2lvalues` dumps all values of an A2L/HEX pair as JSON.
+
+ To change a value and save the result:
+
+ ```go
+ m, _ := calibrationData.Module()
+ err := m.WritePhys("ASAM.C.SCALAR.UBYTE.IDENTICAL", calibrationData.Memory, []float64{42}, a2l.WriteOptions{})
+ changed, err := m.UpdateDependents(calibrationData.Memory, []string{"ASAM.C.SCALAR.UBYTE.IDENTICAL"}, a2l.WriteOptions{})
+ records, err := calibrationData.SaveData(hexFilePath, "new.hex")
+ ```
+
+ The command `cmd/a2lset` does the same from the command line.
  
-##  Test-Coverage
-Coverage was previously at upper 60s but has temporarily plummeted.
-60% includes all of the active paths in hex, s19 and a2l, 
-excluding error handling for every specific error possible.
-Because I recently started implementing reading characteristic values from hex the coverage keeps falling.
-This will only be a temporary issue as test files and test cases will be added after implementation.
-I'll cross verify the values against other knwon and "battle tested" parsers and 
-then implement testcases to check that calibrationReader gets to the same values as the other parser.
-However this will be done once the intial implementation is finished.
-It makes no sense to implement test cases just for test coverage's sake 
-until actual values can be read and cross verified.
+##  Tests
+ Besides the unit tests of the parsers, decoded values are compared with the CDFX file of
+ the ASAM demo container (`values_test.go`), and writing is checked by round trips: every
+ object written back with the values just read must leave the memory image unchanged, and
+ an unchanged image must reproduce the data file byte for byte (`write_test.go`).
+ Further data sets can be passed to both tests through the environment variables
+ `CDFX_SETS` and `ROUNDTRIP_PAIRS`.
 
  
 ##  Disclaimer
