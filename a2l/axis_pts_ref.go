@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 /*If the addresses of the axis point values are separated from the table values in the

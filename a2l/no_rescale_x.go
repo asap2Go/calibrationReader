@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 // NoRescaleX defines the actual number of rescaling axis point value pairs.

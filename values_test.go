@@ -1,82 +1,25 @@
 package calibrationReader
 
 import (
-	"bytes"
 	"encoding/hex"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"math"
 	"os"
-	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/asap2Go/calibrationReader/cdfx"
 )
 
-// Minimal CDF 2.x model: enough to extract the physical values the MC tool
-// exported for every calibration object.
-type cdfVG struct {
-	VG []cdfVG  `xml:"VG"`
-	V  []string `xml:"V"`
-	VT []string `xml:"VT"`
-	VH []string `xml:"VH"`
-}
-
-type cdfAxis struct {
-	Category string `xml:"CATEGORY"`
-	Phys     *cdfVG `xml:"SW-VALUES-PHYS"`
-}
-
-type cdfValues struct {
-	Phys  cdfVG     `xml:"SW-VALUE-CONT>SW-VALUES-PHYS"`
-	Coded cdfVG     `xml:"SW-VALUE-CONT>SW-VALUES-CODED"`
-	Axes  []cdfAxis `xml:"SW-AXIS-CONTS>SW-AXIS-CONT"`
-}
-
-type cdfInstance struct {
-	ShortName string `xml:"SHORT-NAME"`
-	Category  string `xml:"CATEGORY"`
-	cdfValues
-	// CDF 2.0 (CERP example) wraps the values in property variants.
-	Variants []cdfValues `xml:"SW-INSTANCE-PROPS-VARIANTS>SW-INSTANCE-PROPS-VARIANT"`
-	// Components of a STRUCTURE instance (CDF 2.1).
-	Children []cdfInstance `xml:"SW-INSTANCE"`
-}
-
-// leaves returns the value instances; STRUCTURE components are named
-// <structure>.<component>, as INSTANCE expansion names them.
-func (in cdfInstance) leaves(prefix string) []cdfInstance {
-	name := prefix + in.ShortName
-	if in.Category != "STRUCTURE" {
-		in.ShortName = name
-		if len(in.Variants) == 1 {
-			in.cdfValues = in.Variants[0]
+// numbersAndTexts splits the values of a CDFX instance into the numbers and
+// the texts, each in the order of the file.
+func numbersAndTexts(vals []cdfx.Value) (nums []float64, texts []string) {
+	for _, v := range vals {
+		if v.IsText {
+			texts = append(texts, v.Text)
+		} else {
+			nums = append(nums, v.Number)
 		}
-		return []cdfInstance{in}
-	}
-	var out []cdfInstance
-	for _, c := range in.Children {
-		out = append(out, c.leaves(name+".")...)
-	}
-	return out
-}
-
-type cdfFile struct {
-	Instances []cdfInstance `xml:"SW-SYSTEMS>SW-SYSTEM>SW-INSTANCE-SPEC>SW-INSTANCE-TREE>SW-INSTANCE"`
-}
-
-// flatten returns numbers and texts in document order (X varies fastest).
-func (g cdfVG) flatten() (nums []float64, texts []string) {
-	for _, s := range g.V {
-		f, _ := strconv.ParseFloat(strings.TrimSpace(s), 64)
-		nums = append(nums, f)
-	}
-	texts = append(texts, g.VT...)
-	texts = append(texts, g.VH...)
-	for _, sub := range g.VG {
-		n, t := sub.flatten()
-		nums = append(nums, n...)
-		texts = append(texts, t...)
 	}
 	return
 }
@@ -142,24 +85,6 @@ func init() {
 	}
 }
 
-// latin1Reader converts ISO-8859-1 input to UTF-8 for encoding/xml.
-func latin1Reader(charset string, in io.Reader) (io.Reader, error) {
-	switch strings.ToUpper(charset) {
-	case "ISO-8859-1", "ISO8859-1", "LATIN1", "WINDOWS-1252":
-	default:
-		return nil, fmt.Errorf("unsupported charset %s", charset)
-	}
-	b, err := io.ReadAll(in)
-	if err != nil {
-		return nil, err
-	}
-	r := make([]rune, len(b))
-	for i, c := range b {
-		r[i] = rune(c)
-	}
-	return strings.NewReader(string(r)), nil
-}
-
 func checkAgainstCDFX(t *testing.T, dataFile string) {
 	n := checkCDFX(t, "testing/ASAP2_Demo_V171.a2l", dataFile, "testing/ASAP2_Demo_V171.cdfx", knownDeviations)
 	if n != 86 {
@@ -189,20 +114,11 @@ func TestValuesAgainstExternalCDFX(t *testing.T) {
 // checkCDFX compares every instance of the CDFX file with the values read
 // from a2l + data file and returns the number of instances.
 func checkCDFX(t *testing.T, a2lFile, dataFile, cdfxFile string, deviations map[string]string) int {
-	raw, err := os.ReadFile(cdfxFile)
+	ref, err := cdfx.ReadFile(cdfxFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ref cdfFile
-	dec := xml.NewDecoder(bytes.NewReader(raw))
-	dec.CharsetReader = latin1Reader
-	if err := dec.Decode(&ref); err != nil {
-		t.Fatal(err)
-	}
-	var instances []cdfInstance
-	for _, in := range ref.Instances {
-		instances = append(instances, in.leaves("")...)
-	}
+	instances := ref.Instances
 	cd, err := ReadCalibration(a2lFile, dataFile)
 	if err != nil {
 		t.Fatal(err)
@@ -210,22 +126,22 @@ func checkCDFX(t *testing.T, a2lFile, dataFile, cdfxFile string, deviations map[
 	ok := 0
 	for _, inst := range instances {
 		inst := inst
-		t.Run(inst.ShortName, func(t *testing.T) {
-			if why, skip := deviations[inst.ShortName]; skip {
+		t.Run(inst.Name, func(t *testing.T) {
+			if why, skip := deviations[inst.Name]; skip {
 				t.Skip(why)
 			}
-			v, err := cd.ReadValues(inst.ShortName)
+			v, err := cd.ReadValues(inst.Name)
 			if err != nil {
 				t.Fatal(err)
 			}
-			nums, texts := inst.Phys.flatten()
+			nums, texts := numbersAndTexts(inst.Values)
 			switch inst.Category {
 			case "ASCII":
 				if v.String != texts[0] {
 					t.Fatalf("got %q, want %q", v.String, texts[0])
 				}
 			case "BLOB":
-				_, coded := inst.Coded.flatten()
+				_, coded := numbersAndTexts(inst.Coded)
 				want := strings.Join(strings.Fields(strings.Join(coded, "")), "")
 				if got := strings.ToUpper(hex.EncodeToString(v.Bytes)); got != strings.ToUpper(want) {
 					t.Fatalf("got %s, want %s", got, want)
@@ -246,13 +162,13 @@ func checkCDFX(t *testing.T, a2lFile, dataFile, cdfxFile string, deviations map[
 				}
 			}
 			for i, ax := range inst.Axes {
-				if ax.Phys == nil {
+				if ax.Values == nil {
 					continue // COM_AXIS / CURVE_AXIS / RES_AXIS only reference the object
 				}
 				if i >= len(v.Axes) {
 					t.Fatalf("axis %d missing", i)
 				}
-				an, at := ax.Phys.flatten()
+				an, at := numbersAndTexts(ax.Values)
 				if len(at) > 0 {
 					if !equalTexts(v.Axes[i].Text, at) {
 						t.Fatalf("axis %d: got %q, want %q", i, v.Axes[i].Text, at)

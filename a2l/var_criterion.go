@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type varCriterion struct {
@@ -43,6 +42,11 @@ forLoop:
 				log.Err(err).Msg("varCriterion could not be parsed")
 				break forLoop
 			} else if tok.current() == endVarCriterionToken {
+				if !vc.longIdentifierSet {
+					err = missing(endVarCriterionToken, vc.name, required{"Name", vc.nameSet}, required{"LongIdentifier", vc.longIdentifierSet})
+					log.Err(err).Msg("varCriterion could not be parsed")
+					break forLoop
+				}
 				vc.valueSet = true
 				log.Info().Msg("varCriterion value successfully parsed")
 				break forLoop

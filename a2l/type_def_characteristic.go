@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type typeDefCharacteristic struct {
@@ -137,6 +136,11 @@ forLoop:
 				log.Err(err).Msg("typeDefCharacteristic could not be parsed")
 				break forLoop
 			} else if tok.current() == endTypeDefCharacteristicToken {
+				if !tdc.upperLimitSet {
+					err = missing(endTypeDefCharacteristicToken, tdc.name, required{"Name", tdc.nameSet}, required{"LongIdentifier", tdc.longIdentifierSet}, required{"Type", tdc.TypeSet}, required{"RecordLayout", tdc.recordLayoutSet}, required{"MaxDiff", tdc.maxDiffSet}, required{"Conversion", tdc.conversionSet}, required{"LowerLimit", tdc.lowerLimitSet}, required{"UpperLimit", tdc.upperLimitSet})
+					log.Err(err).Msg("typeDefCharacteristic could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

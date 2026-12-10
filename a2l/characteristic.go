@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type Characteristic struct {
@@ -274,6 +273,11 @@ forLoop:
 				log.Err(err).Msg("characteristic could not be parsed")
 				break forLoop
 			} else if tok.current() == endCharacteristicToken {
+				if !c.upperLimitSet {
+					err = missing(endCharacteristicToken, c.Name, required{"Name", c.nameSet}, required{"LongIdentifier", c.longIdentifierSet}, required{"Type", c.TypeSet}, required{"Address", c.addressSet}, required{"Deposit", c.DepositSet}, required{"MaxDiff", c.maxDiffSet}, required{"Conversion", c.conversionSet}, required{"LowerLimit", c.lowerLimitSet}, required{"UpperLimit", c.upperLimitSet})
+					log.Err(err).Msg("characteristic could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

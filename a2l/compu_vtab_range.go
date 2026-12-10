@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type CompuVTabRange struct {
@@ -42,6 +41,11 @@ forLoop:
 				log.Err(err).Msg("compuVTabRange could not be parsed")
 				break forLoop
 			} else if tok.current() == endCompuVtabRangeToken {
+				if !cvr.NumberValueTriplesSet {
+					err = missing(endCompuVtabRangeToken, cvr.Name, required{"Name", cvr.NameSet}, required{"LongIdentifier", cvr.LongIdentifierSet}, required{"NumberValueTriples", cvr.NumberValueTriplesSet})
+					log.Err(err).Msg("compuVTabRange could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

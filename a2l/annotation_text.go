@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 //annotationText may represent a multi-line ASCII description text (voluminous description).

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 //arPrototypeOf usage shall not lead to circular dependencies between functions and prototypes.

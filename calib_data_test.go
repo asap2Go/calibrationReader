@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 func BenchmarkReadCalibration(b *testing.B) {
@@ -55,5 +54,43 @@ func TestReadCalibration(t *testing.T) {
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
 		log.Warn().Msg("time for finding identifier: " + fmt.Sprint(elapsed.Milliseconds()))
+	}
+}
+
+// A description and a data file can be read on their own and put together
+// afterwards.
+func TestReadDescriptionAndDataFile(t *testing.T) {
+	cd, err := ReadDescription("testing/ASAP2_Demo_V171.a2l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cd.ReadValues("ASAM.C.MAP.COM_AXIS.FIX_AXIS"); err == nil || err.Error() != "no data file loaded" {
+		t.Errorf("reading values without data file: %v", err)
+	}
+	for _, file := range []string{"testing/ASAP2_Demo_V171.hex", "testing/ASAP2_Demo_V171.s19"} {
+		if cd.Memory, err = ReadDataFile(file); err != nil {
+			t.Fatal(err)
+		}
+		v, err := cd.ReadValues("ASAM.C.MAP.COM_AXIS.FIX_AXIS")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// the values are SWORD, the common axis is stored as SBYTE and the
+		// fixed axis is not stored at all
+		if v.Phys[0] != 1 || v.DataType != "SWORD" || v.Axes[0].DataType != "SBYTE" || v.Axes[1].DataType != "" {
+			t.Errorf("%s: %v, data types %q %q %q", file, v.Phys[0], v.DataType, v.Axes[0].DataType, v.Axes[1].DataType)
+		}
+		if c, err := cd.ReadValues("ASAM.C.CURVE.STD_AXIS"); err != nil || c.Axes[0].DataType != "SBYTE" {
+			t.Errorf("%s: curve with its own axis: %q, %v", file, c.Axes[0].DataType, err)
+		}
+		if a, err := cd.ReadValues("ASAM.C.AXIS_PTS.UBYTE_8"); err != nil || a.DataType != "SBYTE" {
+			t.Errorf("%s: axis points: %q, %v", file, a.DataType, err)
+		}
+	}
+	if _, err := ReadDataFile("testing/ASAP2_Demo_V171.cdfx"); err == nil {
+		t.Error("a file that is neither HEX nor S19 was accepted")
+	}
+	if _, err := ReadDescription("testing/missing.a2l"); err == nil {
+		t.Error("a missing description was accepted")
 	}
 }

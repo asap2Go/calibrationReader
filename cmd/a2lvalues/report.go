@@ -29,6 +29,7 @@ type report struct {
 	EPK            a2l.EPKCheck      `json:"epk"`
 	FlashSize      uint64            `json:"flash_code_data_size"`
 	FlashCovered   uint64            `json:"flash_code_data_covered"`
+	Warnings       []string          `json:"warnings,omitempty"`
 }
 
 var (
@@ -70,7 +71,7 @@ func head(v []float64) []float64 {
 }
 
 func buildReport(cd *cr.CalibrationData, vals map[string]a2l.CalibrationValues, errs map[string]error) report {
-	r := report{Objects: len(vals) + len(errs), Decoded: len(vals), ByKind: map[string]int{}}
+	r := report{Objects: len(vals) + len(errs), Decoded: len(vals), ByKind: map[string]int{}, Warnings: cd.Warnings()}
 	if len(errs) > 0 {
 		r.ErrCats, r.ErrSamples = map[string]int{}, map[string]string{}
 		for n, e := range errs {

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type VirtualCharacteristic struct {
@@ -24,6 +23,11 @@ forLoop:
 			log.Err(err).Msg("virtualCharacteristic could not be parsed")
 			break forLoop
 		} else if tok.current() == endVirtualCharacteristicToken {
+			if !vc.formulaSet {
+				err = missing(endVirtualCharacteristicToken, vc.formula, required{"Formula", vc.formulaSet})
+				log.Err(err).Msg("virtualCharacteristic could not be parsed")
+				break forLoop
+			}
 			vc.characteristicSet = true
 			log.Info().Msg("virtualCharacteristic characteristic successfully parsed")
 			break forLoop

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type structureComponent struct {
@@ -60,6 +59,11 @@ forLoop:
 				log.Err(err).Msg("structureComponent could not be parsed")
 				break forLoop
 			} else if tok.current() == endStructureComponentToken {
+				if !sc.addressOffsetSet {
+					err = missing(endStructureComponentToken, sc.name, required{"Name", sc.nameSet}, required{"TypeDefName", sc.typeDefNameSet}, required{"AddressOffset", sc.addressOffsetSet})
+					log.Err(err).Msg("structureComponent could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

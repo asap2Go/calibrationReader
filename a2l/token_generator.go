@@ -4,8 +4,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-
-	"github.com/rs/zerolog/log"
 )
 
 // tokenList is the legacy token representation; unit tests set it directly.
@@ -102,16 +100,14 @@ func buildTokenGeneratorFromString(str string) (tokenGenerator, error) {
 }
 
 // buildTokenGenerator tokenizes str. cleaned reports that str went through
-// cleanBytesString, which already removed every escaped character, so the
-// search for escaped quotation marks can be skipped.
+// cleanBytesString, which already rewrote the escaped quotation marks.
 func buildTokenGenerator(str string, cleaned bool) (tokenGenerator, error) {
 	//initialize moduleCount to zero
 	moduleCount = 0
 	characteristicCount, measurementCount, axisPtsCount = 0, 0, 0
 
-	//replace escaped quotation marks
-	if !cleaned && strings.Contains(str, `\"`) {
-		str = strings.ReplaceAll(str, `\"`, `'`)
+	if !cleaned && strings.Contains(str, `\`) {
+		str = cleanBytesString([]byte(str))
 	}
 
 	tokenList = nil

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type varCharacteristic struct {
@@ -35,6 +34,11 @@ forLoop:
 				log.Err(err).Msg("varCharacteristic could not be parsed")
 				break forLoop
 			} else if tok.current() == endVarCharacteristicToken {
+				if !vc.nameSet {
+					err = missing(endVarCharacteristicToken, vc.name, required{"Name", vc.nameSet})
+					log.Err(err).Msg("varCharacteristic could not be parsed")
+					break forLoop
+				}
 				vc.identCriterionNameSet = true
 				log.Info().Msg("varCharacteristic identCriterionName successfully parsed")
 				break forLoop

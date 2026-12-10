@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 /*asap2Version upgrade number will be incremented if additional functionality is implemented to ASAM MCD-2 MC standard

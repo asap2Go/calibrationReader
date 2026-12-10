@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type typeDefMeasurement struct {
@@ -122,6 +121,11 @@ forLoop:
 				log.Err(err).Msg("typeDefMeasurement could not be parsed")
 				break forLoop
 			} else if tok.current() == endTypeDefMeasurementToken {
+				if !tdm.upperLimitSet {
+					err = missing(endTypeDefMeasurementToken, tdm.name, required{"Name", tdm.nameSet}, required{"LongIdentifier", tdm.longIdentifierSet}, required{"Datatype", tdm.datatypeSet}, required{"Conversion", tdm.conversionSet}, required{"Resolution", tdm.resolutionSet}, required{"Accuracy", tdm.accuracySet}, required{"LowerLimit", tdm.lowerLimitSet}, required{"UpperLimit", tdm.upperLimitSet})
+					log.Err(err).Msg("typeDefMeasurement could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

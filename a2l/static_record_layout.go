@@ -1,6 +1,5 @@
 package a2l
 
-import "github.com/rs/zerolog/log"
 
 /*staticRecordLayoutKeyword states that
 for calibration objects with a dynamic number of axis points

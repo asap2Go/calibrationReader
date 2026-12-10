@@ -1,12 +1,57 @@
 name: Build, Test and License
 
+# Runs for every commit that is pushed, on every branch: a commit is only
+# shown green when all jobs below passed.
 on:
   push:
-    branches: [ main ]
   pull_request:
     branches: [ main ]
 
 jobs:
+
+  # Every test of every package, with the race detector, on the three
+  # desktop systems.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: stable
+
+    - name: Build
+      run: go build ./...
+
+    - name: Vet
+      run: go vet ./...
+
+    - name: Test all packages
+      run: |
+        set -o pipefail
+        go test -count=1 -race -v ./... 2>&1 | tee test.log
+
+    # A skipped test would look like a passed one. Allowed to skip are only
+    # the tests that need data which is not in the repository (they are
+    # switched on by environment variables, see README.md) and the one
+    # instance of the ASAM demo with a known deviation.
+    - name: No test may be skipped
+      run: |
+        allowed='TestIfDataExternal|TestValuesAgainstExternalCDFX|TestWriteRoundTripExternal|ASAM\.C\.CUBOID\.COM_AXIS\.FIX_AXIS\.STD_AXIS'
+        skipped=$(grep -E '^ *--- SKIP' test.log | grep -v -E "$allowed" || true)
+        if [ -n "$skipped" ]; then
+          echo "These tests were skipped:"
+          echo "$skipped"
+          exit 1
+        fi
 
   build:
     runs-on: ubuntu-latest

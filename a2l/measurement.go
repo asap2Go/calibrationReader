@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type measurement struct {
@@ -230,6 +229,11 @@ forLoop:
 				log.Err(err).Msg("measurement could not be parsed")
 				break forLoop
 			} else if tok.current() == endMeasurementToken {
+				if !m.upperLimitSet {
+					err = missing(endMeasurementToken, m.name, required{"Name", m.nameSet}, required{"LongIdentifier", m.longIdentifierSet}, required{"Datatype", m.datatypeSet}, required{"Conversion", m.conversionSet}, required{"Resolution", m.resolutionSet}, required{"Accuracy", m.accuracySet}, required{"LowerLimit", m.lowerLimitSet}, required{"UpperLimit", m.upperLimitSet})
+					log.Err(err).Msg("measurement could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

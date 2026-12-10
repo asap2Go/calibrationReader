@@ -3,6 +3,7 @@ package a2l
 import (
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -230,6 +231,30 @@ func TestVariantCoding(t *testing.T) {
 	}
 	if v, err := m.ReadValues("NLLM", mem); err != nil || v.Raw[0] != 9 {
 		t.Errorf("read NLLM: %v %v", v.Raw, err)
+	}
+}
+
+// The errors of the variant coding come in the same order at every parse:
+// by the name of the object. They came in the order of a map before, which
+// FuzzParseA2L found.
+func TestVariantErrorsInOrder(t *testing.T) {
+	m := parseSnippet(t, `
+/begin VARIANT_CODING
+  /begin VAR_CRITERION Gear "" Manual Automatic /end VAR_CRITERION
+  /begin VAR_CHARACTERISTIC F Gear /begin VAR_ADDRESS 0x1 0x2 /end VAR_ADDRESS /end VAR_CHARACTERISTIC
+  /begin VAR_CHARACTERISTIC B Gear /begin VAR_ADDRESS 0x1 0x2 /end VAR_ADDRESS /end VAR_CHARACTERISTIC
+  /begin VAR_CHARACTERISTIC E Gear /begin VAR_ADDRESS 0x1 0x2 /end VAR_ADDRESS /end VAR_CHARACTERISTIC
+  /begin VAR_CHARACTERISTIC A Gear /begin VAR_ADDRESS 0x1 0x2 /end VAR_ADDRESS /end VAR_CHARACTERISTIC
+  /begin VAR_CHARACTERISTIC D Gear /begin VAR_ADDRESS 0x1 0x2 /end VAR_ADDRESS /end VAR_CHARACTERISTIC
+  /begin VAR_CHARACTERISTIC C Gear /begin VAR_ADDRESS 0x1 0x2 /end VAR_ADDRESS /end VAR_CHARACTERISTIC
+/end VARIANT_CODING
+`)
+	var got []string
+	for _, err := range m.VariantErrors() {
+		got = append(got, strings.Fields(err.Error())[1])
+	}
+	if want := []string{"A:", "B:", "C:", "D:", "E:", "F:"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("errors about %v, want %v", got, want)
 	}
 }
 

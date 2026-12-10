@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type calibrationMethod struct {
@@ -36,6 +35,11 @@ forLoop:
 				log.Err(err).Msg("calibrationMethod could not be parsed")
 				break forLoop
 			} else if tok.current() == endCalibrationMethodToken {
+				if !cm.versionSet {
+					err = missing(endCalibrationMethodToken, cm.method, required{"Method", cm.methodSet}, required{"Version", cm.versionSet})
+					log.Err(err).Msg("calibrationMethod could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

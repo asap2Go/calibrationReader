@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 /*The BIT_OPERATION keyword can be used to perform operation on the masked out value.

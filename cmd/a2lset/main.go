@@ -24,6 +24,7 @@ import (
 
 	cr "github.com/asap2Go/calibrationReader"
 	"github.com/asap2Go/calibrationReader/a2l"
+	"github.com/rs/zerolog"
 )
 
 type setFlags []string
@@ -115,12 +116,16 @@ func run() error {
 	ignoreReadOnly := flag.Bool("ignore-read-only", false, "write objects marked READ_ONLY")
 	ignoreMonotony := flag.Bool("ignore-monotony", false, "write axis points that are not monotonic")
 	noDeps := flag.Bool("no-dependents", false, "do not recalculate DEPENDENT_CHARACTERISTICs")
+	verbose := flag.Bool("verbose", false, "print warnings and errors of the parsers to stderr")
 	var sets setFlags
 	flag.Var(&sets, "set", "change to apply, repeatable (see package comment)")
 	flag.Parse()
 	if *a2lPath == "" || *dataPath == "" || *outPath == "" || len(sets) == 0 {
 		flag.Usage()
 		return fmt.Errorf("-a2l, -data, -out and at least one -set are required")
+	}
+	if *verbose {
+		cr.SetLogger(zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr}).Level(zerolog.WarnLevel).With().Timestamp().Logger())
 	}
 	cd, err := cr.ReadCalibration(*a2lPath, *dataPath)
 	if err != nil {

@@ -93,6 +93,25 @@ func (cd *CalibrationData) ReadAllValues() (map[string]a2l.CalibrationValues, ma
 	return vals, errs
 }
 
+// Warnings returns what was put right or left out while the files were
+// read: objects of the description file that are defined more than once
+// (the last definition is used), then the lines of the data file that are
+// no valid records and were skipped. Such a file is read all the same, so
+// these are no errors; nil when there is nothing to report.
+//
+// It does not say what is wrong with the objects themselves: for that see
+// Module.UnresolvedReferences, CheckEPK, SegmentCoverage and the errors of
+// ReadValues and ReadAllValues.
+func (cd *CalibrationData) Warnings() []string {
+	w := cd.A2l.Warnings()
+	if cd.Memory != nil {
+		for _, text := range cd.Memory.Warnings {
+			w = append(w, "data file: "+text)
+		}
+	}
+	return w
+}
+
 // CheckEPK compares the EPK of the A2L with the data file.
 func (cd *CalibrationData) CheckEPK() (a2l.EPKCheck, error) {
 	m, err := cd.Module()

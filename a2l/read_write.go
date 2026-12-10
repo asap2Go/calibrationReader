@@ -1,6 +1,5 @@
 package a2l
 
-import "github.com/rs/zerolog/log"
 
 type readWriteKeyword struct {
 	value    bool

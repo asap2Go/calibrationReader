@@ -98,7 +98,11 @@ func (m *Module) linearScaling(conversion string) (typ string, linear bool, fact
 		// raw = (a*phys² + b*phys + c) / (d*phys² + e*phys + f)
 		c := cm.Coeffs
 		if c.A == 0 && c.D == 0 && c.E == 0 && c.B != 0 && c.F != 0 {
-			return typ, true, c.F / c.B, -c.C / c.B
+			offset := -c.C / c.B
+			if offset == 0 {
+				offset = 0 // not -0
+			}
+			return typ, true, c.F / c.B, offset
 		}
 	}
 	return typ, false, 0, 0

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type group struct {
@@ -85,6 +84,11 @@ forLoop:
 				log.Err(err).Msg("group could not be parsed")
 				break forLoop
 			} else if tok.current() == endGroupToken {
+				if !g.groupLongIdentifierSet {
+					err = missing(endGroupToken, g.groupName, required{"GroupName", g.groupNameSet}, required{"GroupLongIdentifier", g.groupLongIdentifierSet})
+					log.Err(err).Msg("group could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

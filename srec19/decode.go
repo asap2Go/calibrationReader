@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/asap2Go/calibrationReader/memory"
-	"github.com/rs/zerolog/log"
 )
 
 // nibble maps an ASCII hex digit to its value; 0xFF marks invalid characters.
@@ -38,8 +37,9 @@ func decodeHexBytes(dst []byte, src string) bool {
 
 // decoder turns Motorola S-records into the address → byte map in a single pass.
 type decoder struct {
-	b   memory.Builder
-	buf [256]byte
+	b     memory.Builder
+	notes memory.Notes // the lines that were skipped
+	buf   [256]byte
 }
 
 func newDecoder() *decoder {
@@ -59,32 +59,46 @@ func addressLength(t byte) int {
 	return 0
 }
 
+// endOfFile is the character some tools write behind the last line of a
+// text file (Ctrl-Z, the end of file of DOS); the ASAM demo ends with it.
+const endOfFile = "\x1a"
+
 // line processes one S-record. S1/S2/S3 carry data; S0, S5/S6 and S7-S9 are
-// checked but carry no data. Malformed lines are skipped with a warning,
-// checksum errors and overlapping addresses abort the parse.
+// checked but carry no data. Malformed lines are skipped and noted as a
+// warning of the image, checksum errors and overlapping addresses abort
+// the parse.
 func (d *decoder) line(l string) error {
+	d.notes.Line()
 	l = strings.TrimSpace(l)
-	if len(l) == 0 {
+	if len(l) == 0 || l == endOfFile {
 		return nil
 	}
-	if len(l) < 4 || l[0] != beginLineToken[0] || len(l)%2 != 0 {
-		log.Warn().Str("line", l).Msg("skipping invalid S-record")
-		return nil
+	if l[0] != beginLineToken[0] {
+		return d.skip(l, "not a record")
+	}
+	if len(l) < 4 {
+		return d.skip(l, "too short for a record")
+	}
+	if len(l)%2 != 0 {
+		return d.skip(l, "its digits do not come in pairs")
 	}
 	al := addressLength(l[1])
 	n := (len(l) - 2) / 2 // count + address + data + checksum
-	if al == 0 || n > len(d.buf) || n < al+2 {
-		log.Warn().Str("line", l).Msg("skipping invalid S-record")
-		return nil
+	if al == 0 {
+		return d.skip(l, "unknown type of record")
+	}
+	if n > len(d.buf) {
+		return d.skip(l, "too long for a record")
+	}
+	if n < al+2 {
+		return d.skip(l, "too short for a record")
 	}
 	rec := d.buf[:n]
 	if !decodeHexBytes(rec, l[2:]) {
-		log.Warn().Str("line", l).Msg("skipping S-record with invalid characters")
-		return nil
+		return d.skip(l, "characters that are no hexadecimal digits")
 	}
 	if int(rec[0]) != n-1 {
-		log.Warn().Str("line", l).Msg("skipping S-record with wrong byte count")
-		return nil
+		return d.skip(l, "its byte count does not fit its length")
 	}
 	if validateChecksums {
 		var sum byte
@@ -103,6 +117,13 @@ func (d *decoder) line(l string) error {
 		addr = addr<<8 | uint32(b)
 	}
 	d.b.Add(addr, rec[1+al:n-1])
+	return nil
+}
+
+// skip leaves a line out and notes why.
+func (d *decoder) skip(l string, reason string) error {
+	d.notes.Skip(reason)
+	log.Warn().Str("line", l).Msg("skipping line of the S19 file: " + reason)
 	return nil
 }
 
@@ -143,7 +164,7 @@ func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
 		if err := d.lines(text); err != nil {
 			return nil, err
 		}
-		return d.b.Image()
+		return d.notes.Image(&d.b)
 	}
 	chunks := memory.SplitLines(text, workers)
 	ds := make([]*decoder, len(chunks))
@@ -165,8 +186,10 @@ func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
 		}
 	}
 	var all memory.Builder
+	var notes memory.Notes
 	for _, d := range ds {
 		all.Append(&d.b)
+		notes.Append(&d.notes)
 	}
-	return all.Image()
+	return notes.Image(&all)
 }

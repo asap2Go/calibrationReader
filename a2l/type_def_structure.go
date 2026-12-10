@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type typeDefStructure struct {
@@ -63,6 +62,11 @@ forLoop:
 				log.Err(err).Msg("typeDefStructure could not be parsed")
 				break forLoop
 			} else if tok.current() == endTypeDefStructureToken {
+				if !tds.sizeSet {
+					err = missing(endTypeDefStructureToken, tds.name, required{"Name", tds.nameSet}, required{"LongIdentifier", tds.longIdentifierSet}, required{"Size", tds.sizeSet})
+					log.Err(err).Msg("typeDefStructure could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

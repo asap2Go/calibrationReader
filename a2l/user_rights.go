@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type userRights struct {
@@ -41,6 +40,11 @@ forLoop:
 				log.Err(err).Msg("userRights could not be parsed")
 				break forLoop
 			} else if tok.current() == endUserRightsToken {
+				if !ur.userLevelIdSet {
+					err = missing(endUserRightsToken, ur.userLevelId, required{"UserLevelId", ur.userLevelIdSet})
+					log.Err(err).Msg("userRights could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

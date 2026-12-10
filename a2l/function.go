@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type function struct {
@@ -108,6 +107,11 @@ forLoop:
 				log.Err(err).Msg("function could not be parsed")
 				break forLoop
 			} else if tok.current() == endFunctionToken {
+				if !f.longIdentifierSet {
+					err = missing(endFunctionToken, f.name, required{"Name", f.nameSet}, required{"LongIdentifier", f.longIdentifierSet})
+					log.Err(err).Msg("function could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
