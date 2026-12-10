@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type memorySegment struct {
@@ -47,6 +46,11 @@ forLoop:
 				log.Err(err).Msg("memorySegment could not be parsed")
 				break forLoop
 			} else if tok.current() == endMemorySegmentToken {
+				if !ms.offsetSet {
+					err = missing(endMemorySegmentToken, ms.name, required{"Name", ms.nameSet}, required{"LongIdentifier", ms.longIdentifierSet}, required{"PrgType", ms.prgTypeSet}, required{"MemoryType", ms.memoryTypeSet}, required{"Attribute", ms.attributeSet}, required{"Address", ms.addressSet}, required{"Size", ms.sizeSet}, required{"Offset", ms.offsetSet})
+					log.Err(err).Msg("memorySegment could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

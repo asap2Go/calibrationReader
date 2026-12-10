@@ -2,13 +2,14 @@
 // its parser, and everything that needs that model to interpret memory:
 // decoding calibration values and writing them back.
 //
-// The files fall into three groups.
+// The files fall into four groups.
 //
 // Parser core:
 //
 //	a2l.go              ParseFromFile, top level of the file (ASAP2_VERSION, PROJECT)
 //	module.go           MODULE: parallel parsing of its objects
 //	token_generator.go  tokenizer
+//	required.go         the error for a block that lacks a required parameter
 //	tokens.go, enums.go keywords and enumerations
 //	file_encoding.go    character encoding of the file (BOM, ISO-8859-1)
 //
@@ -32,4 +33,15 @@
 //
 // They are part of this package rather than a package of their own because
 // they work on the unexported fields of the keyword structs.
+//
+// The description as a whole, for programs that show or search it:
+//
+//	elements.go  Elements, Element, References: every object as a tree of
+//	             properties with references to other objects
+//
+// Interface description, evaluated only when it is asked for:
+//
+//	a2ml_grammar.go    Module.A2ML: the A2ML block as a tree of types
+//	if_data_decode.go  DecodeIfData: an IF_DATA block as a tree of values, read
+//	                   along the A2ML block; where IF_DATA blocks are found
 package a2l

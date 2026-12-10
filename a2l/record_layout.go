@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type RecordLayout struct {
@@ -467,6 +466,11 @@ forLoop:
 				log.Err(err).Msg("recordLayout could not be parsed")
 				break forLoop
 			} else if tok.current() == endRecordLayoutToken {
+				if !rl.NameSet {
+					err = missing(endRecordLayoutToken, rl.Name, required{"Name", rl.NameSet})
+					log.Err(err).Msg("recordLayout could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

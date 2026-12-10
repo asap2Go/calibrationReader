@@ -8,7 +8,6 @@ import (
 
 	"github.com/asap2Go/calibrationReader/internal/fastio"
 	"github.com/asap2Go/calibrationReader/memory"
-	"github.com/rs/zerolog/log"
 )
 
 var (
@@ -104,7 +103,7 @@ func parseHex(lines []string) (*memory.Image, error) {
 			return nil, err
 		}
 	}
-	return d.b.Image()
+	return d.notes.Image(&d.b)
 }
 
 // readFileToString returns a string by reading a document from a given filepath.

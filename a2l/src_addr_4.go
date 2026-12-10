@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 // srcAddr4 is the description of the address of the input quantity in an adjustable object

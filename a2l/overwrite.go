@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type overwrite struct {
@@ -86,6 +85,11 @@ forLoop:
 				log.Err(err).Msg("overwrite could not be parsed")
 				break forLoop
 			} else if tok.current() == endOverwriteToken {
+				if !o.axisNumberSet {
+					err = missing(endOverwriteToken, o.name, required{"Name", o.nameSet}, required{"AxisNumber", o.axisNumberSet})
+					log.Err(err).Msg("overwrite could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type instance struct {
@@ -140,6 +139,11 @@ forLoop:
 				log.Err(err).Msg("instance could not be parsed")
 				break forLoop
 			} else if tok.current() == endInstanceToken {
+				if !i.addressSet {
+					err = missing(endInstanceToken, i.name, required{"Name", i.nameSet}, required{"LongIdentifier", i.longIdentifierSet}, required{"TypeDefName", i.typeDefNameSet}, required{"Address", i.addressSet})
+					log.Err(err).Msg("instance could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

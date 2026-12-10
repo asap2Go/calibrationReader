@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 /*
@@ -224,6 +223,11 @@ forLoop:
 				log.Err(err).Msg("axisPts could not be parsed")
 				break forLoop
 			} else if tok.current() == endAxisPtsToken {
+				if !ap.upperLimitSet {
+					err = missing(endAxisPtsToken, ap.name, required{"Name", ap.nameSet}, required{"LongIdentifier", ap.longIdentifierSet}, required{"Address", ap.addressSet}, required{"InputQuantity", ap.inputQuantitySet}, required{"DepositIdent", ap.depositIdentSet}, required{"MaxDiff", ap.maxDiffSet}, required{"Conversion", ap.conversionSet}, required{"MaxAxisPoints", ap.maxAxisPointsSet}, required{"LowerLimit", ap.lowerLimitSet}, required{"UpperLimit", ap.upperLimitSet})
+					log.Err(err).Msg("axisPts could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

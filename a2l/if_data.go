@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type IfData struct {
@@ -24,6 +23,11 @@ forLoop:
 			log.Err(err).Msg("ifData: could not be parsed")
 			break forLoop
 		} else if tok.current() == endIfDataToken {
+			if !id.nameSet {
+				err = missing(endIfDataToken, id.name, required{"Name", id.nameSet})
+				log.Err(err).Msg("ifData: could not be parsed")
+				break forLoop
+			}
 			id.dataSet = true
 			log.Info().Msg("ifData data successfully parsed")
 			break forLoop

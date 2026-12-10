@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type unit struct {
@@ -53,6 +52,11 @@ forLoop:
 				log.Err(err).Msg("unit could not be parsed")
 				break forLoop
 			} else if tok.current() == endUnitToken {
+				if !u.TypeSet {
+					err = missing(endUnitToken, u.name, required{"Name", u.nameSet}, required{"LongIdentifier", u.longIdentifierSet}, required{"Display", u.displaySet}, required{"Type", u.TypeSet})
+					log.Err(err).Msg("unit could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

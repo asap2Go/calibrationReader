@@ -12,16 +12,15 @@
 //
 // The work is done in the sub packages: a2l (data model, parser, decoding and
 // encoding of values), ihex32 and srec19 (data file parsers) and memory (the
-// memory image). The only dependency outside the Go standard library is zerolog.
+// memory image).
+//
+// Nothing is logged unless a logger is passed with SetLogger or LogToFile.
 package calibrationReader
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/asap2Go/calibrationReader/a2l"
 
@@ -29,9 +28,6 @@ import (
 	"github.com/asap2Go/calibrationReader/memory"
 
 	"github.com/asap2Go/calibrationReader/srec19"
-
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 // CalibrationData contains the parsed structs from the a2l as well as the byte data from the hex file
@@ -58,9 +54,9 @@ func (cd *CalibrationData) HexMap() map[uint32]byte {
 }
 
 // ReadCalibration takes filepaths to the a2l file and the hex file,
-// parses them in parallel and returns a CalibrationData struct
+// parses them in parallel and returns a CalibrationData struct.
+// It logs nothing unless a logger was set with SetLogger or LogToFile.
 func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, error) {
-	var err error
 	var cd CalibrationData
 	//set ModuleIndex to zero as default as it covers 99% of use cases.
 	cd.ModuleIndex = 0
@@ -72,16 +68,6 @@ func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, e
 
 	//wait group to determine when both parsers have finished
 	wgReaders := new(sync.WaitGroup)
-
-	//initialize logging
-	err = configureLogger()
-	if err != nil {
-		log.Err(err).Msg("could not create logger:")
-		return cd, err
-	}
-	//Log Level per Default is warning as info and debug lead to excessive log files
-	//and should only be used for debugging.
-	zerolog.SetGlobalLevel(zerolog.WarnLevel)
 
 	//start concurrent parsers as individual go routines
 	wgReaders.Add(2)
@@ -134,59 +120,41 @@ func readA2L(wg *sync.WaitGroup, ca chan a2l.A2L, ce chan error, a2lFilePath str
 // in order to be able to parse hex and a2l in parallel
 func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePath string) {
 	defer wg.Done()
-
-	//check whether the hex or the s19 parser needs to be used.
-	//probably improve this by putting the determination logic into a single unified hex parsing package
-
-	//intel hex
-	if strings.Contains(strings.ToLower(hexFilePath), ".hex") {
-		h, err := ihex32.ParseFromFile(hexFilePath)
-		if err != nil {
-			log.Err(err).Msg("could not parse hex:")
-			ce <- err //send an error via channel to signal it to the main thread
-			close(ch)
-		} else {
-			ch <- h //send the successfully parsed hex map to the main thread
-			close(ch)
-			log.Info().Msg("parsed hex file")
-		}
-		//Motorola S19
-	} else if strings.Contains(strings.ToLower(hexFilePath), ".s19") {
-		h, err := srec19.ParseFromFile(hexFilePath)
-		if err != nil {
-			log.Err(err).Msg("could not parse hex:")
-			ce <- err //send an error via channel to signal it to the main thread
-			close(ch)
-		} else {
-			ch <- h //send the successfully parsed hex map to the main thread
-			close(ch)
-			log.Info().Msg("parsed hex file")
-		}
-	} else {
-		err := errors.New("unsupported hex file type")
+	defer close(ch)
+	h, err := ReadDataFile(hexFilePath)
+	if err != nil {
 		log.Err(err).Msg("could not parse hex:")
 		ce <- err //send an error via channel to signal it to the main thread
-		close(ch)
+		return
 	}
-
+	ch <- h //send the successfully parsed memory image to the main thread
+	log.Info().Msg("parsed hex file")
 }
 
-// configureLogger adds a file logger, resets previous log file and does some formatting
-func configureLogger() error {
-	file, err := os.Create("calibReader.log")
+// ReadDataFile reads a data file without a description file. The kind of
+// file is taken from its name: ".hex" is read as Intel HEX, ".s19" as
+// Motorola S19.
+func ReadDataFile(path string) (*memory.Image, error) {
+	switch lower := strings.ToLower(path); {
+	case strings.Contains(lower, ".hex"):
+		return ihex32.ParseFromFile(path)
+	case strings.Contains(lower, ".s19"):
+		return srec19.ParseFromFile(path)
+	}
+	return nil, errors.New("unsupported hex file type")
+}
+
+// ReadDescription parses an A2L file without a data file. Everything the
+// description says can be read from the result; reading values reports that
+// no data file is loaded. A data file can be added later by setting Memory,
+// for example to the result of ReadDataFile.
+func ReadDescription(a2lFilePath string) (CalibrationData, error) {
+	var cd CalibrationData
+	a, err := a2l.ParseFromFile(a2lFilePath)
 	if err != nil {
-		log.Error().Err(err).Msg("could not create calibration reader log-file")
-		return err
+		log.Err(err).Msg("could not parse a2l:")
+		return cd, err
 	}
-	fileWriter := zerolog.ConsoleWriter{Out: file, NoColor: true, TimeFormat: time.StampMicro}
-	consoleWriter := zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.StampMicro}
-	consoleWriter.FormatLevel = func(i interface{}) string {
-		return strings.ToUpper(fmt.Sprintf("| %s |", i))
-	}
-	fileWriter.FormatLevel = func(i interface{}) string {
-		return strings.ToUpper(fmt.Sprintf("| %s |", i))
-	}
-	zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMicro
-	log.Logger = zerolog.New(zerolog.MultiLevelWriter(fileWriter, consoleWriter)).With().Timestamp().Caller().Logger()
-	return nil
+	cd.A2l = a
+	return cd, nil
 }

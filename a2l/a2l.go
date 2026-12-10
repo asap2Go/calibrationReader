@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
-	"unicode/utf8"
 	"unsafe"
 
 	"github.com/asap2Go/calibrationReader/internal/fastio"
-	"github.com/rs/zerolog/log"
 )
 
 var (
@@ -24,6 +23,9 @@ var (
 	//numProc is used to set the amount of goroutines in case useMultithreading is true.
 	//It defaults to 2 per usable logical CPU (GOMAXPROCS); see SetParallelism.
 	numProc = defaultParallelism()
+	//parsing guards the tokens, which are package variables: one file is
+	//parsed at a time, a second call waits.
+	parsing sync.Mutex
 )
 
 func defaultParallelism() int {
@@ -50,6 +52,22 @@ type A2L struct {
 
 // toHashMap recursively generates a HashMap of all structs and their values in the a2l struct
 // potentially useful if goPy is used to build a python library of calibrationReader
+// Warnings returns the warnings of all modules (see Module.Warnings). With
+// several modules every text begins with the name of its module.
+func (a *A2L) Warnings() []string {
+	var w []string
+	for i := range a.Project.Modules {
+		m := &a.Project.Modules[i]
+		for _, text := range m.warnings {
+			if len(a.Project.Modules) > 1 {
+				text = "MODULE " + m.Name + ": " + text
+			}
+			w = append(w, text)
+		}
+	}
+	return w
+}
+
 func (a *A2L) toHashMap() (map[string]interface{}, error) {
 	var m map[string]interface{}
 	bytes, err := json.Marshal(a)
@@ -66,13 +84,17 @@ func (a *A2L) toHashMap() (map[string]interface{}, error) {
 }
 
 // ParseFromFile is the main exported function to be called from a2l package.
-// it takes an .a2l file and parses it
+// it takes an .a2l file and parses it.
+// It may be called from several goroutines; the files are parsed one after
+// the other.
 func ParseFromFile(filepath string) (A2L, error) {
 	var err error
 	var text string
 	var tg tokenGenerator
 	var a A2L
 
+	parsing.Lock()
+	defer parsing.Unlock()
 	startTime := time.Now()
 	//read a2l file from a text file
 	text, err = readFileToString(filepath)
@@ -145,6 +167,10 @@ forLoop:
 		}
 		tok.next()
 	}
+	if err == nil && !a2l.Project.nameSet {
+		err = errors.New("no PROJECT in the file")
+		log.Err(err).Msg("a2l could not be parsed")
+	}
 	return a2l, err
 }
 
@@ -158,31 +184,25 @@ func readFileToString(filepath string) (string, error) {
 	return cleanedStr, nil
 }
 
-// cleanBytesString removes escaped characters (backslash plus the following
-// character, as the former regexp `\\.` -> "" did, except before a newline)
-// and unprintable characters at both ends. It works in place and returns a
-// string that shares bs: the caller must not use bs afterwards.
+// cleanBytesString prepares the text of a file for the tokenizer, which
+// finds the end of a string by counting quotation marks. An escaped
+// quotation mark (a backslash before it) is therefore rewritten in its
+// other form, two quotation marks, which keeps the count even. Every other
+// escape sequence stays as it is; unquote resolves them when a string is
+// read. Unprintable characters at both ends are removed. It works in place
+// and returns a string that shares bs: the caller must not use bs
+// afterwards.
 func cleanBytesString(bs []byte) string {
-	if bytes.IndexByte(bs, '\\') >= 0 {
-		w, i := 0, 0
-		for {
-			j := bytes.IndexByte(bs[i:], '\\')
-			if j < 0 {
-				w += copy(bs[w:], bs[i:])
-				break
-			}
-			w += copy(bs[w:], bs[i:i+j])
-			i += j
-			if i+1 < len(bs) && bs[i+1] != '\n' {
-				_, size := utf8.DecodeRune(bs[i+1:])
-				i += 1 + size
-			} else {
-				bs[w] = bs[i]
-				w++
-				i++
-			}
+	for i := bytes.IndexByte(bs, '\\'); i >= 0 && i+1 < len(bs); {
+		if bs[i+1] == '"' {
+			bs[i] = '"'
 		}
-		bs = bs[:w]
+		// the character after a backslash does not start a sequence
+		next := bytes.IndexByte(bs[i+2:], '\\')
+		if next < 0 {
+			break
+		}
+		i += 2 + next
 	}
 	//view the bytes as string without copying the whole file
 	str := bytesToString(bs)

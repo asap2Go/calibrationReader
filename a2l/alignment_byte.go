@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 // alignmentByte is necessary because in complex objects (maps and axis) the alignment of a value may not coincide with the bitwidth of a value.

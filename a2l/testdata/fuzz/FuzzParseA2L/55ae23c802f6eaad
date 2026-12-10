@@ -1,0 +1,2 @@
+go test fuzz v1
+string("/begin PROJECT 0 \"\" /begin MODULE 0 \"\" /begin IF_DATA 000 /end 0 /begin0 0 /end IF_DATA /end MODULE /end PROJECT")

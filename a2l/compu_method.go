@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type CompuMethod struct {
@@ -81,6 +80,11 @@ forLoop:
 				log.Err(err).Msg("compuMethod could not be parsed")
 				break forLoop
 			} else if tok.current() == endCompuMethodToken {
+				if !cm.UnitSet {
+					err = missing(endCompuMethodToken, cm.Name, required{"Name", cm.NameSet}, required{"LongIdentifier", cm.LongIdentifierSet}, required{"ConversionType", cm.ConversionTypeSet}, required{"Format", cm.FormatSet}, required{"Unit", cm.UnitSet})
+					log.Err(err).Msg("compuMethod could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unedecpected token " + tok.current())

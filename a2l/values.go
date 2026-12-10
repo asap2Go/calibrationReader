@@ -24,7 +24,10 @@ type AxisValues struct {
 	Raw       []float64 // ECU internal values (nil for CURVE_AXIS)
 	Phys      []float64
 	Text      []string // set when the axis uses a verbal conversion
-	Format    string   // display format of the axis points
+	// DataType is the data type the axis points have in memory (UBYTE,
+	// SWORD, FLOAT32_IEEE, ...); empty for axes that are not stored as points.
+	DataType string
+	Format   string // display format of the axis points
 	Unit      string   // physical unit of the axis points
 }
 
@@ -40,6 +43,9 @@ type CalibrationValues struct {
 	Text   []string // set when the values use a verbal conversion
 	String string   // ASCII
 	Bytes  []byte   // BLOB
+	// DataType is the data type the values have in memory (UBYTE, SWORD,
+	// FLOAT32_IEEE, ...); empty for BLOB and for calculated values.
+	DataType string
 	Axes   []AxisValues
 	// RescalePairs is set for AXIS_PTS with AXIS_RESCALE_X: (axis, virtual) pairs.
 	RescalePairs [][2]float64
@@ -207,6 +213,17 @@ func (rl *RecordLayout) elements() ([]rlElement, error) {
 		}
 	}
 	return el, nil
+}
+
+// axisDataType returns the data type of the axis points of dimension d that
+// the record layout stores, or "" when it stores none.
+func (li *layoutInfo) axisDataType(d int) string {
+	for _, e := range li.el {
+		if e.dim == d && (e.kind == rlAxisPts || e.kind == rlAxisRescale) {
+			return string(e.datatype)
+		}
+	}
+	return ""
 }
 
 func (rl *RecordLayout) fixNoAxisPts(d int) (int, bool) {
@@ -391,6 +408,7 @@ func (m *Module) prepareLayouts() {
 	}
 	m.prepareConversions()
 	m.prepareFormulas()
+	m.curvesOnAxis = m.findAlternateCurves()
 }
 
 // layout returns the prepared record layout. Modules that were not built by
@@ -592,8 +610,10 @@ type layoutResult struct {
 // maxPts is the maximum number of axis points per dimension.
 // axisOrder overrides order for the axis points of a dimension (BYTE_ORDER
 // at AXIS_DESCR); empty entries use order.
+// curvesRow is the distance between two values of a curve stored with
+// FNC_VALUES ALTERNATE_CURVES (see alternateCurvesRow), 0 for other objects.
 func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEnum, axisOrder [5]ByteOrderEnum, ndims int,
-	axisCount func(d int) int, maxPts [5]int, valBlkDims []int, trace *[]valueLoc) (*layoutResult, error) {
+	axisCount func(d int) int, maxPts [5]int, valBlkDims []int, curvesRow uint32, trace *[]valueLoc) (*layoutResult, error) {
 
 	if li.err != nil {
 		return nil, li.err
@@ -632,7 +652,15 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 		return actual(d)
 	}
 	var fncIndexMode indexModeEnum = rl.FncValues.IndexMode
-	alternate := fncIndexMode == AlternateWithX || fncIndexMode == AlternateWithY || fncIndexMode == AlternateCurves
+	// alternateAxis is the axis whose points are stored between the function
+	// values (ALTERNATE_WITH_X / _WITH_Y), or -1
+	alternateAxis := -1
+	switch fncIndexMode {
+	case AlternateWithX:
+		alternateAxis = 0
+	case AlternateWithY:
+		alternateAxis = 1
+	}
 
 	for _, e := range el {
 		switch e.kind {
@@ -652,7 +680,7 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 			}
 			res.noAxis[0] = int(v) // number of rescale pairs, used by AXIS_RESCALE_X
 		case rlAxisPts:
-			if alternate && e.dim <= 1 {
+			if e.dim == alternateAxis {
 				continue // read together with FNC_VALUES
 			}
 			n, s := actual(e.dim), stored(e.dim)
@@ -731,7 +759,28 @@ func (m *Module) walk(li *layoutInfo, mem Memory, addr uint32, order ByteOrderEn
 				}
 			}
 			res.dims = act
-			if alternate {
+			if fncIndexMode == AlternateCurves {
+				if curvesRow == 0 || len(act) != 1 {
+					return nil, errors.New("FNC_VALUES ALTERNATE_CURVES is only defined for a CURVE")
+				}
+				if e.addr != DIRECT && e.addr != undefinedAddrtype {
+					return nil, fmt.Errorf("FNC_VALUES ALTERNATE_CURVES with address type %s is not supported", e.addr)
+				}
+				// one value per row; the other curves of the row lie in between
+				first := r.pos
+				vals := make([]float64, act[0])
+				for i := range vals {
+					r.pos = first + uint32(i)*curvesRow
+					v, err := r.readVal(e.datatype)
+					if err != nil {
+						return nil, err
+					}
+					vals[i] = v
+				}
+				res.fncRaw = vals
+				continue
+			}
+			if alternateAxis >= 0 {
 				if err := m.readAlternate(r, rl, e, act, res); err != nil {
 					return nil, err
 				}
@@ -822,14 +871,13 @@ func reorderFnc(vals []float64, act, sto []int, columnDir bool) []float64 {
 // readAlternate handles FNC_VALUES with ALTERNATE_WITH_X / _WITH_Y for curves and maps.
 func (m *Module) readAlternate(r *memReader, rl *RecordLayout, e rlElement, act []int, res *layoutResult) error {
 	mode := rl.FncValues.IndexMode
-	if mode == AlternateCurves {
-		return errors.New("FNC_VALUES ALTERNATE_CURVES is not supported")
-	}
 	axisDim := 0
 	if mode == AlternateWithY {
 		axisDim = 1
 	}
-	if axisDim >= len(act) {
+	// the standard defines ALTERNATE_WITH_X for curves and maps and
+	// ALTERNATE_WITH_Y for maps only
+	if axisDim >= len(act) || len(act) > 2 {
 		return fmt.Errorf("FNC_VALUES %s not applicable to %d-dimensional object", mode, len(act))
 	}
 	var axDT DataTypeEnum
@@ -893,6 +941,120 @@ func (m *Module) readAlternate(r *memReader, rl *RecordLayout, e rlElement, act 
 	}
 	res.fncRaw = out
 	return nil
+}
+
+// alternateCurves returns the names of the curves that are stored with
+// FNC_VALUES ALTERNATE_CURVES on the common axis axisRef.
+func (m *Module) alternateCurves(axisRef string) []string {
+	if m.curvesOnAxis != nil {
+		return m.curvesOnAxis[axisRef]
+	}
+	return m.findAlternateCurves()[axisRef]
+}
+
+// findAlternateCurves collects the curves stored with FNC_VALUES
+// ALTERNATE_CURVES by the AXIS_PTS object of their common axis.
+func (m *Module) findAlternateCurves() map[string][]string {
+	used := false
+	for name := range m.RecordLayouts {
+		if m.RecordLayouts[name].FncValues.IndexMode == AlternateCurves {
+			used = true
+			break
+		}
+	}
+	out := map[string][]string{}
+	if !used {
+		return out
+	}
+	for name, c := range m.Characteristics {
+		if c.Type != Curve || len(c.axisDescr) == 0 || c.axisDescr[0].attribute != comAxis {
+			continue
+		}
+		if rl, ok := m.RecordLayouts[c.Deposit]; ok && rl.FncValues.IndexMode == AlternateCurves {
+			ref := c.axisDescr[0].axisPtsRef.axisPoints
+			out[ref] = append(out[ref], name)
+		}
+	}
+	return out
+}
+
+// alternateCurvesRow returns the distance between two values of the curve
+// name, which is stored with FNC_VALUES ALTERNATE_CURVES.
+//
+// The curves that share a common axis are stored like an array of
+// structures: a row of memory holds, for one axis point, one value of each
+// of these curves, and the rows follow each other. The row is therefore made
+// of the values of all curves with this index mode on the same AXIS_PTS
+// object, in the order of their addresses, each aligned like its data type
+// and the row as a whole like its largest member. The addresses of the
+// curves must describe exactly such a row; anything else is reported instead
+// of reading values from a guessed place.
+func (m *Module) alternateCurvesRow(name string, c *Characteristic, mem Memory) (uint32, error) {
+	if c.Type != Curve {
+		return 0, fmt.Errorf("FNC_VALUES ALTERNATE_CURVES is only defined for a CURVE, not for %s", c.Type)
+	}
+	if len(c.axisDescr) == 0 || c.axisDescr[0].attribute != comAxis {
+		return 0, errors.New("FNC_VALUES ALTERNATE_CURVES needs a common axis (COM_AXIS)")
+	}
+	ref := c.axisDescr[0].axisPtsRef.axisPoints
+	type column struct {
+		name        string
+		addr        uint32
+		size, align uint32
+	}
+	names := m.alternateCurves(ref)
+	cols := make([]column, 0, len(names))
+	for _, n := range names {
+		cc := m.Characteristics[n]
+		li, ok := m.layout(cc.Deposit)
+		if !ok {
+			return 0, fmt.Errorf("record layout %q of %s not found", cc.Deposit, n)
+		}
+		addr, err := m.objectAddress(n, cc.Address, mem)
+		if err != nil {
+			return 0, fmt.Errorf("address of %s: %w", n, err)
+		}
+		size, class := dataTypeInfo(li.rl.FncValues.Datatype)
+		if size == 0 {
+			return 0, fmt.Errorf("unsupported datatype %q of %s", li.rl.FncValues.Datatype, n)
+		}
+		align := li.align[class]
+		if align == 0 {
+			align = 1
+		}
+		cols = append(cols, column{n, addr, size, align})
+	}
+	sort.Slice(cols, func(i, j int) bool {
+		if cols[i].addr != cols[j].addr {
+			return cols[i].addr < cols[j].addr
+		}
+		return cols[i].name < cols[j].name
+	})
+	if len(cols) == 0 {
+		return 0, fmt.Errorf("no curve with FNC_VALUES ALTERNATE_CURVES found on axis %s", ref)
+	}
+	end, rowAlign := cols[0].addr, uint32(1)
+	for i, col := range cols {
+		if i > 0 && col.addr == cols[i-1].addr && col.size == cols[i-1].size {
+			continue // the same column under a second name
+		}
+		if rem := end % col.align; rem != 0 {
+			end += col.align - rem
+		}
+		if col.addr != end {
+			return 0, fmt.Errorf("FNC_VALUES ALTERNATE_CURVES: the curves on axis %s do not form one row: %s is at 0x%X, the row continues at 0x%X",
+				ref, col.name, col.addr, end)
+		}
+		end += col.size
+		if col.align > rowAlign {
+			rowAlign = col.align
+		}
+	}
+	row := end - cols[0].addr
+	if rem := row % rowAlign; rem != 0 {
+		row += rowAlign - rem
+	}
+	return row, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -987,11 +1149,11 @@ func (m *Module) readAxisPts(name string, mem Memory, trace *[]valueLoc) (Calibr
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
 	maxPts := [5]int{int(ap.maxAxisPoints)}
-	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), [5]ByteOrderEnum{}, 0, func(int) int { return -1 }, maxPts, nil, trace)
+	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), [5]ByteOrderEnum{}, 0, func(int) int { return -1 }, maxPts, nil, 0, trace)
 	if err != nil {
 		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
 	}
-	cv := CalibrationValues{Name: name, Kind: "AXIS_PTS"}
+	cv := CalibrationValues{Name: name, Kind: "AXIS_PTS", DataType: li.axisDataType(0)}
 	if trace != nil {
 		if res.rescale != nil {
 			return cv, fmt.Errorf("AXIS_PTS %s: rescale axes cannot be written", name)
@@ -1127,6 +1289,7 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 	if !ok {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %q not found", name, c.Deposit)
 	}
+	cv.DataType = string(li.rl.FncValues.Datatype)
 	addr, err := m.objectAddress(name, c.Address, mem)
 	if err != nil {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
@@ -1190,7 +1353,7 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 			if err != nil {
 				return cv, fmt.Errorf("CHARACTERISTIC %s: COM_AXIS: %w", name, err)
 			}
-			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Raw: ax.Raw, Phys: ax.Phys, Text: ax.Text}
+			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Raw: ax.Raw, Phys: ax.Phys, Text: ax.Text, DataType: ax.DataType}
 			known[d] = len(ax.Raw)
 			comDecr[d] = ax.decreasing
 		case curveAxis:
@@ -1219,7 +1382,13 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 			axisOrder[d] = c.axisDescr[d].byteOrder.ByteOrder
 		}
 	}
-	res, err := m.walk(li, mem, addr, order, axisOrder, ndims, func(d int) int { return known[d] }, maxPts, valBlk, trace)
+	var curvesRow uint32
+	if li.rl.FncValues.IndexMode == AlternateCurves {
+		if curvesRow, err = m.alternateCurvesRow(name, &c, mem); err != nil {
+			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+		}
+	}
+	res, err := m.walk(li, mem, addr, order, axisOrder, ndims, func(d int) int { return known[d] }, maxPts, valBlk, curvesRow, trace)
 	if err != nil {
 		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
 	}
@@ -1261,6 +1430,7 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 		switch ad.attribute {
 		case stdAxis:
 			ax.Raw = res.axisRaw[d]
+			ax.DataType = li.axisDataType(d)
 			if m.differenceDeposit(ad.deposit) {
 				ax.Raw = undoDifference(ax.Raw)
 			}

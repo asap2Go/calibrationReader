@@ -3,8 +3,6 @@ package a2l
 import (
 	"errors"
 	"strings"
-
-	"github.com/rs/zerolog/log"
 )
 
 type a2ml struct {
@@ -13,11 +11,14 @@ type a2ml struct {
 	formatSpecificationSet bool
 }
 
+// parseA2ML takes over the text of the A2ML block. The text is only
+// interpreted when it is asked for, see Module.A2ML.
 func parseA2ML(tok *tokenGenerator) (a2ml, error) {
 	a2ml := a2ml{}
 	var err error
-	//the specification is the space separated token sequence; build it in one
-	//buffer (string concatenation per token is quadratic in the block size)
+	first := tok.index + 1
+	//fallback when there is no source text (token lists set by unit tests):
+	//the space separated token sequence, built in one buffer
 	var sb strings.Builder
 forLoop:
 	for {
@@ -29,11 +30,19 @@ forLoop:
 		} else if tok.current() == endA2mlToken {
 			a2ml.formatSpecificationSet = true
 			break forLoop
-		} else if !a2ml.formatSpecificationSet {
+		} else if tokenList != nil {
 			sb.WriteString(spaceToken)
 			sb.WriteString(tok.current())
 		}
 	}
-	a2ml.formatSpecification = sb.String()
+	if tokenList == nil && a2ml.formatSpecificationSet {
+		//the block as it is written in the file. The tokens are not used: the
+		//tokenizer of the A2L splits at whitespace only and drops a word that
+		//touches a comment, which loses A2ML code such as "uint;/* id */".
+		//A copy, so that the block does not keep the whole file in memory.
+		a2ml.formatSpecification = strings.Clone(tokens.src[tokens.spans[first].off:tokens.spans[tok.index].off])
+	} else {
+		a2ml.formatSpecification = sb.String()
+	}
 	return a2ml, err
 }

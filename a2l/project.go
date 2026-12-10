@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type Project struct {
@@ -48,6 +47,11 @@ forLoop:
 				log.Err(err).Msg("project could not be parsed")
 				break forLoop
 			} else if tok.current() == endProjectToken {
+				if !p.longIdentifierSet {
+					err = missing(endProjectToken, p.Name, required{"Name", p.nameSet}, required{"LongIdentifier", p.longIdentifierSet})
+					log.Err(err).Msg("project could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

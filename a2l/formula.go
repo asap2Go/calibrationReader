@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type Formula struct {
@@ -31,6 +30,11 @@ forLoop:
 				log.Err(err).Msg("formula could not be parsed")
 				break forLoop
 			} else if tok.current() == endFormulaToken {
+				if len(f.fx) == 0 {
+					err = missing(endFormulaToken, "", required{"f(x)", false})
+					log.Err(err).Msg("formula could not be parsed")
+					break forLoop
+				}
 				f.fxSet = true
 				log.Info().Msg("formula fx successfully parsed")
 				break forLoop

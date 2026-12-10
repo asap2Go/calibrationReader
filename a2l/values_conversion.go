@@ -242,10 +242,72 @@ func invertRatFunc(cf Coeffs, in float64) (float64, error) {
 	return r2, nil
 }
 
-// unquote strips the double quotes the tokenizer keeps around A2L strings.
+// unquote strips the double quotes the tokenizer keeps around A2L strings
+// and resolves the escape sequences of the data type string: a backslash
+// before a quotation mark, an inverted comma, a backslash, n, r or t, and
+// two quotation marks in a row for one (the form of old description
+// files). Any other backslash stays as it is.
 func unquote(s string) string {
-	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
-		return s[1 : len(s)-1]
+	if len(s) < 2 || s[0] != '"' || s[len(s)-1] != '"' {
+		return s
 	}
-	return s
+	s = s[1 : len(s)-1]
+	if !strings.ContainsAny(s, "\"\\") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c != '"' && c != '\\') || i+1 == len(s) {
+			b.WriteByte(c)
+			continue
+		}
+		next := s[i+1]
+		switch {
+		case next == '"', c == '\\' && (next == '\'' || next == '\\'):
+			c = next
+		case c == '\\' && next == 'n':
+			c = '\n'
+		case c == '\\' && next == 'r':
+			c = '\r'
+		case c == '\\' && next == 't':
+			c = '\t'
+		default:
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.String()
+}
+
+// unquoteAll returns the strings of a text that holds several A2L strings
+// one after the other, as the parser keeps the lines of an
+// ANNOTATION_TEXT.
+func unquoteAll(s string) []string {
+	var out []string
+	for i := 0; i < len(s); i++ {
+		if s[i] != '"' {
+			continue
+		}
+		end := i + 1
+		for end < len(s) {
+			if s[end] == '\\' || (s[end] == '"' && end+1 < len(s) && s[end+1] == '"') {
+				end += 2
+				continue
+			}
+			if s[end] == '"' {
+				break
+			}
+			end++
+		}
+		if end >= len(s) {
+			break // no closing quotation mark
+		}
+		out = append(out, unquote(s[i:end+1]))
+		i = end
+	}
+	return out
 }

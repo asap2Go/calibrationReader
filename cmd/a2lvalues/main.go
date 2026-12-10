@@ -14,6 +14,7 @@ import (
 
 	cr "github.com/asap2Go/calibrationReader"
 	"github.com/asap2Go/calibrationReader/a2l"
+	"github.com/rs/zerolog"
 )
 
 type out struct {
@@ -35,11 +36,23 @@ func main() {
 	heapAfterParse := flag.String("heapprofile-parse", "", "write heap profile (inuse) right after parsing to file")
 	memRate := flag.Int("memprofilerate", 0, "runtime.MemProfileRate (0 = Go default 512 KiB)")
 	workers := flag.Int("workers", 0, "goroutines of the parallel A2L parser (0 = default)")
+	verbose := flag.Bool("verbose", false, "print warnings and errors of the parsers to stderr")
 	measurements := flag.Bool("measurements", false, "print conversion, unit and format of all MEASUREMENTs (needs only -a2l)")
+	ifData := flag.Bool("ifdata", false, "print the IF_DATA blocks of the module and its memory segments, structured along the A2ML block (needs only -a2l)")
 	flag.Parse()
 	a2l.SetParallelism(*workers)
+	if *verbose {
+		cr.SetLogger(zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr}).Level(zerolog.WarnLevel).With().Timestamp().Logger())
+	}
 	if *measurements {
 		if err := printMeasurements(*a2lPath); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *ifData {
+		if err := printIfData(*a2lPath); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -163,4 +176,48 @@ func printMeasurements(a2lPath string) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", " ")
 	return enc.Encode(map[string]any{"a2l": a2lPath, "measurements": infos})
+}
+
+// ifDataOut is one IF_DATA block in the output of -ifdata.
+type ifDataOut struct {
+	Segment string          `json:"segment,omitempty"` // MEMORY_SEGMENT the block belongs to
+	Name    string          `json:"name"`
+	Error   string          `json:"error,omitempty"`
+	Data    *a2l.IfDataNode `json:"data,omitempty"`
+}
+
+// printIfData prints the interface description of the first module: the
+// IF_DATA blocks of the module and of its memory segments.
+func printIfData(a2lPath string) error {
+	if a2lPath == "" {
+		return fmt.Errorf("-ifdata needs -a2l")
+	}
+	a, err := a2l.ParseFromFile(a2lPath)
+	if err != nil {
+		return err
+	}
+	if len(a.Project.Modules) == 0 {
+		return fmt.Errorf("no MODULE in %s", a2lPath)
+	}
+	m := &a.Project.Modules[0]
+	if _, err := m.A2ML(); err != nil {
+		return err
+	}
+	var blocks []ifDataOut
+	add := func(segment string, ids []a2l.IfData) {
+		for _, id := range ids {
+			o := ifDataOut{Segment: segment, Name: id.Name()}
+			if o.Data, err = m.DecodeIfData(id); err != nil {
+				o.Error = err.Error()
+			}
+			blocks = append(blocks, o)
+		}
+	}
+	add("", m.IfData())
+	for _, seg := range m.MemorySegmentNames() {
+		add(seg, m.SegmentIfData(seg))
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	return enc.Encode(map[string]any{"a2l": a2lPath, "if_data": blocks})
 }

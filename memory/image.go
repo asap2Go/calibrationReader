@@ -25,6 +25,10 @@ func (s *Segment) End() uint64 { return uint64(s.Start) + uint64(len(s.Data)) }
 // Image is a memory image made of non-overlapping segments sorted by address.
 type Image struct {
 	Segments []Segment
+	// Warnings says what the reader of the data file left out: one text
+	// for every line that is no valid record ("line 12 skipped: ..."),
+	// in the order of the file. Empty for a file without such lines.
+	Warnings []string
 }
 
 // find returns the index of the segment containing addr, or -1.
@@ -163,11 +167,17 @@ func (b *Builder) Append(o *Builder) {
 }
 
 // Image sorts and merges the collected segments. Overlapping data is an error,
-// as it was for the former map based readers. Contiguous segments are copied
-// once into a buffer of the exact size.
+// as it was for the former map based readers, and so is data that runs past
+// the last address: it would lie on the first addresses again. Contiguous
+// segments are copied once into a buffer of the exact size.
 func (b *Builder) Image() (*Image, error) {
 	segs := b.segs
 	b.segs = nil
+	for i := range segs {
+		if segs[i].End() > 1<<32 {
+			return nil, fmt.Errorf("data at address 0x%X runs past the end of the address space", segs[i].Start)
+		}
+	}
 	sort.SliceStable(segs, func(i, j int) bool { return segs[i].Start < segs[j].Start })
 	out := make([]Segment, 0, len(segs))
 	for i := 0; i < len(segs); {

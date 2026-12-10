@@ -2,6 +2,7 @@ package a2l
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -112,8 +113,15 @@ func (m *Module) expandVariants() {
 		}
 		m.variants[v.name] = vs
 	}
-	// create the variant objects
-	for name, vs := range m.variants {
+	// create the variant objects, by name: the order decides the order of
+	// the errors and which of two objects gets a name both want
+	names := make([]string, 0, len(m.variants))
+	for name := range m.variants {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		vs := m.variants[name]
 		for _, v := range vs.variants {
 			addr := "0x" + strconv.FormatUint(uint64(v.Address), 16)
 			if c, ok := m.Characteristics[name]; ok {

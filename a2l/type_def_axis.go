@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type typeDefAxis struct {
@@ -96,6 +95,11 @@ forLoop:
 				log.Err(err).Msg("typeDefAxis could not be parsed")
 				break forLoop
 			} else if tok.current() == endTypeDefAxisToken {
+				if !tda.upperLimitSet {
+					err = missing(endTypeDefAxisToken, tda.name, required{"Name", tda.nameSet}, required{"LongIdentifier", tda.longIdentifierSet}, required{"InputQuantity", tda.inputQuantitySet}, required{"RecordLayout", tda.recordLayoutSet}, required{"MaxDiff", tda.maxDiffSet}, required{"Conversion", tda.conversionSet}, required{"MaxAxisPoints", tda.maxAxisPointsSet}, required{"LowerLimit", tda.lowerLimitSet}, required{"UpperLimit", tda.upperLimitSet})
+					log.Err(err).Msg("typeDefAxis could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

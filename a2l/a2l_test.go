@@ -8,13 +8,12 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 func TestParseFromFile(t *testing.T) {
 	configureLogger()
 	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
-	a2lPath := "testing/ASAP2_Demo_V171_allKeywords.a2l"
+	a2lPath := "../testing/ASAP2_Demo_V171_allKeywords_noBOM.a2l"
 	startTime := time.Now()
 	a, err := ParseFromFile(a2lPath)
 	if err != nil {
@@ -29,7 +28,7 @@ func TestParseFromFile(t *testing.T) {
 func TestMapify(t *testing.T) {
 	configureLogger()
 	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
-	a2lPath := "testing/ASAP2_Demo_V171_allKeywords.a2l"
+	a2lPath := "../testing/ASAP2_Demo_V171_allKeywords_noBOM.a2l"
 	a, err := ParseFromFile(a2lPath)
 	if err != nil {
 		t.Fatalf("failed parsing with error: %s.", err)
@@ -46,54 +45,12 @@ func TestMapify(t *testing.T) {
 	log.Info().Msg("time for parsing a2l test file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
 }
 
-func FuzzParseA2L(f *testing.F) {
-	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
-	a2lPath := "testing/ASAP2_Demo_V171_allKeywords.a2l"
-	text, _ := readFileToString(a2lPath)
-	f.Add(text)
-	var errList []error
-
-	f.Fuzz(func(t *testing.T, orig string) {
-		tg, err := buildTokenGeneratorFromString(orig)
-		if err != nil {
-			exists := false
-			for _, e := range errList {
-				if err == e {
-					exists = true
-					break
-				}
-			}
-			if !exists {
-				errList = append(errList, err)
-				log.Err(err).Msg("could not create tokens from a2l file")
-				log.Err(err).Msg(orig)
-			}
-		}
-		a, err := parseA2l(&tg)
-		if err != nil {
-			exists := false
-			for _, e := range errList {
-				if err == e {
-					exists = true
-					break
-				}
-			}
-			if !exists {
-				errList = append(errList, err)
-				log.Err(err).Msg("failed parsing " + a.Project.Name + " with error:")
-				//dumps the a2l file into the log: log.Err(err).Msg(orig)
-			}
-		}
-	})
-}
-
 func BenchmarkParseFromFile(b *testing.B) {
 	configureLogger()
 	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
-		a2lPath := "testing/ASAP2_Demo_V171_allKeywords.a2l"
+		a2lPath := "../testing/ASAP2_Demo_V171_allKeywords_noBOM.a2l"
 		startTime := time.Now()
 		a, err := ParseFromFile(a2lPath)
 		if err != nil {
@@ -124,6 +81,38 @@ func configureLogger() error {
 		return strings.ToUpper(fmt.Sprintf("| %s |", i))
 	}
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMicro
-	log.Logger = zerolog.New(zerolog.MultiLevelWriter(fileWriter, consoleWriter)).With().Timestamp().Caller().Logger()
+	log = zerolog.New(zerolog.MultiLevelWriter(fileWriter, consoleWriter)).With().Timestamp().Caller().Logger()
 	return nil
+}
+
+// The tokens are package variables, so files given from several goroutines
+// must be parsed one after the other.
+func TestParseFromFileConcurrently(t *testing.T) {
+	files := []string{"../testing/ASAP2_Demo_V171.a2l", "../testing/ASAP2_Demo_V171_allKeywords.a2l"}
+	want := make([]int, len(files))
+	for i, f := range files {
+		a, err := ParseFromFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[i] = len(a.Project.Modules[0].Characteristics)
+	}
+	const rounds = 8
+	errs := make(chan error, rounds*len(files))
+	for r := 0; r < rounds; r++ {
+		for i, f := range files {
+			go func(i int, f string) {
+				a, err := ParseFromFile(f)
+				if err == nil && len(a.Project.Modules[0].Characteristics) != want[i] {
+					err = fmt.Errorf("%s: %d characteristics, want %d", f, len(a.Project.Modules[0].Characteristics), want[i])
+				}
+				errs <- err
+			}(i, f)
+		}
+	}
+	for n := 0; n < rounds*len(files); n++ {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
 }

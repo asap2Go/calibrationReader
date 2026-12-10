@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 /*This keyword shall be used if the function is derived from an AUTOSAR
@@ -48,6 +47,11 @@ forLoop:
 				log.Err(err).Msg("arComponent could not be parsed")
 				break forLoop
 			} else if tok.current() == endArComponentToken {
+				if !ac.componentTypeSet {
+					err = missing(endArComponentToken, ac.componentType, required{"ComponentType", ac.componentTypeSet})
+					log.Err(err).Msg("arComponent could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

@@ -27,3 +27,7 @@ covprofile
 .VSCodeCounter/2022-11-18_23-56-11/results.json
 .VSCodeCounter/2022-11-18_23-56-11/results.md
 .VSCodeCounter/2022-11-18_23-56-11/results.txt
+
+# Notes for the coding assistant: the owner's working file, kept locally
+# and not part of the repository.
+CLAUDE.md

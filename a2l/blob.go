@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 // Specification of a binary blob object which has no further semantic interpretation in the MCD system.
@@ -111,6 +110,11 @@ forLoop:
 				log.Err(err).Msg("blob could not be parsed")
 				break forLoop
 			} else if tok.current() == endBlobToken {
+				if !b.sizeSet {
+					err = missing(endBlobToken, b.name, required{"Name", b.nameSet}, required{"LongIdentifier", b.longIdentifierSet}, required{"Address", b.addressSet}, required{"Size", b.sizeSet})
+					log.Err(err).Msg("blob could not be parsed")
+					break forLoop
+				}
 				if !b.addressTypeSet {
 					b.addressType = DIRECT
 				}

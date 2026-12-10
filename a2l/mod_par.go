@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type modPar struct {
@@ -162,6 +161,11 @@ forLoop:
 				log.Err(err).Msg("modPar could not be parsed")
 				break forLoop
 			} else if tok.current() == endModParToken {
+				if !mp.commentSet {
+					err = missing(endModParToken, mp.comment, required{"Comment", mp.commentSet})
+					log.Err(err).Msg("modPar could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

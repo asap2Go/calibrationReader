@@ -7,7 +7,6 @@ import (
 	"sync"
 
 	"github.com/asap2Go/calibrationReader/memory"
-	"github.com/rs/zerolog/log"
 )
 
 // nibble maps an ASCII hex digit to its value; 0xFF marks invalid characters.
@@ -47,6 +46,7 @@ type decoder struct {
 	baseKnown bool
 	baseSet   bool // an address record was seen
 	head      memory.Builder
+	notes     memory.Notes // the lines that were skipped
 	buf       [256 + 5]byte
 }
 
@@ -54,31 +54,39 @@ func newDecoder() *decoder {
 	return &decoder{baseKnown: true}
 }
 
-// line processes one line; malformed lines are skipped with a warning,
-// checksum errors and overlapping addresses abort the parse.
+// endOfFile is the character some tools write behind the last line of a
+// text file (Ctrl-Z, the end of file of DOS); the ASAM demo ends with it.
+const endOfFile = "\x1a"
+
+// line processes one line; malformed lines are skipped and noted as a
+// warning of the image, checksum errors and overlapping addresses abort
+// the parse.
 func (d *decoder) line(l string) error {
+	d.notes.Line()
 	l = strings.TrimSpace(l)
-	if len(l) < 11 {
+	if len(l) == 0 || l == endOfFile {
 		return nil
 	}
-	if l[0] != beginLineToken[0] || (len(l)-1)%2 != 0 {
-		log.Warn().Str("line", l).Msg("skipping invalid hex record")
-		return nil
+	if l[0] != beginLineToken[0] {
+		return d.skip(l, "not a record")
+	}
+	if len(l) < 11 {
+		return d.skip(l, "too short for a record")
+	}
+	if (len(l)-1)%2 != 0 {
+		return d.skip(l, "its digits do not come in pairs")
 	}
 	n := (len(l) - 1) / 2
 	if n > len(d.buf) {
-		log.Warn().Str("line", l).Msg("skipping overlong hex record")
-		return nil
+		return d.skip(l, "too long for a record")
 	}
 	rec := d.buf[:n]
 	if !decodeHexBytes(rec, l[1:]) {
-		log.Warn().Str("line", l).Msg("skipping hex record with invalid characters")
-		return nil
+		return d.skip(l, "characters that are no hexadecimal digits")
 	}
 	count := int(rec[0])
 	if count+5 != n {
-		log.Warn().Str("line", l).Msg("skipping hex record with wrong byte count")
-		return nil
+		return d.skip(l, "its byte count does not fit its length")
 	}
 	if validateChecksums {
 		var sum byte
@@ -109,6 +117,13 @@ func (d *decoder) line(l string) error {
 			d.baseKnown, d.baseSet = true, true
 		}
 	}
+	return nil
+}
+
+// skip leaves a line out and notes why.
+func (d *decoder) skip(l string, reason string) error {
+	d.notes.Skip(reason)
+	log.Warn().Str("line", l).Msg("skipping line of the hex file: " + reason)
 	return nil
 }
 
@@ -152,7 +167,7 @@ func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
 		if err := d.lines(text); err != nil {
 			return nil, err
 		}
-		return d.b.Image()
+		return d.notes.Image(&d.b)
 	}
 	chunks := memory.SplitLines(text, workers)
 	ds := make([]*decoder, len(chunks))
@@ -176,14 +191,16 @@ func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
 		}
 	}
 	var all memory.Builder
+	var notes memory.Notes
 	var base uint32
 	for _, d := range ds {
 		d.head.Shift(base)
 		all.Append(&d.head)
 		all.Append(&d.b)
+		notes.Append(&d.notes)
 		if d.baseSet {
 			base = d.base
 		}
 	}
-	return all.Image()
+	return notes.Image(&all)
 }

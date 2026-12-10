@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type DependentCharacteristic struct {
@@ -24,6 +23,11 @@ forLoop:
 			log.Err(err).Msg("dependentCharacteristic could not be parsed")
 			break forLoop
 		} else if tok.current() == endDependentCharacteristicToken {
+			if !dc.formulaSet {
+				err = missing(endDependentCharacteristicToken, dc.formula, required{"Formula", dc.formulaSet})
+				log.Err(err).Msg("dependentCharacteristic could not be parsed")
+				break forLoop
+			}
 			dc.characteristicSet = true
 			log.Info().Msg("dependentCharacteristic characteristic successfully parsed")
 			break forLoop

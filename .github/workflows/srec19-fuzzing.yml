@@ -18,5 +18,8 @@ jobs:
       with:
         go-version: 1.19
 
-    - name: Run A2L Fuzzing
-      run: go test ./srec19 -fuzz=FuzzParseHex -fuzztime=30s -v
+    - name: Fuzz any text
+      run: go test ./srec19 -run '^$' -fuzz='^FuzzParseHex$' -fuzztime=30s
+
+    - name: Fuzz files of records
+      run: go test ./srec19 -run '^$' -fuzz='^FuzzRecords$' -fuzztime=30s

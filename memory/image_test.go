@@ -61,6 +61,21 @@ func TestReadBytes(t *testing.T) {
 	}
 }
 
+// Data up to the last address is an image; data that runs past it is
+// refused, it would lie on the first addresses again.
+func TestBuilderRejectsDataPastTheLastAddress(t *testing.T) {
+	im := build(t, Segment{0xFFFFFFF0, make([]byte, 8)}, Segment{0xFFFFFFF8, make([]byte, 8)})
+	if len(im.Segments) != 1 || im.Segments[0].End() != 1<<32 {
+		t.Fatalf("got %+v", im.Segments)
+	}
+	var b Builder
+	b.Add(0, []byte{1, 2})
+	b.Add(0xFFFFFFF8, make([]byte, 9))
+	if im, err := b.Image(); err == nil {
+		t.Fatalf("data past the last address gives the image %+v", im.Segments)
+	}
+}
+
 func TestBuilderRejectsOverlap(t *testing.T) {
 	var b Builder
 	b.Add(0x100, []byte{1, 2, 3})

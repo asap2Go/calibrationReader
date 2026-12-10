@@ -11,7 +11,7 @@ import (
 )
 
 func srecord(typ byte, addr uint32, data []byte) string {
-	al := map[byte]int{'1': 2, '2': 3, '3': 4}[typ]
+	al := map[byte]int{'0': 2, '1': 2, '2': 3, '3': 4, '5': 2, '6': 3, '7': 4, '8': 3, '9': 2}[typ]
 	n := al + len(data) + 1
 	sum := byte(n)
 	var b strings.Builder

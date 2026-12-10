@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type typeDefBlob struct {
@@ -37,6 +36,11 @@ forLoop:
 				log.Err(err).Msg("typeDefBlob could not be parsed")
 				break forLoop
 			} else if tok.current() == endTypeDefBlobToken {
+				if !tdb.sizeSet {
+					err = missing(endTypeDefBlobToken, tdb.name, required{"Name", tdb.nameSet}, required{"LongIdentifier", tdb.longIdentifierSet}, required{"Size", tdb.sizeSet})
+					log.Err(err).Msg("typeDefBlob could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

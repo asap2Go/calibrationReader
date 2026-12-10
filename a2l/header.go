@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 type header struct {
@@ -39,6 +38,11 @@ forLoop:
 				log.Err(err).Msg("header could not be parsed: unexpected end of file")
 				break forLoop
 			} else if tok.current() == endHeaderToken {
+				if !h.commentSet {
+					err = missing(endHeaderToken, h.comment, required{"Comment", h.commentSet})
+					log.Err(err).Msg("header could not be parsed: unexpected end of file")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

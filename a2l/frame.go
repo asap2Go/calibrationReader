@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type frame struct {
@@ -44,6 +43,11 @@ forLoop:
 			if tok.current() == emptyToken {
 				break forLoop
 			} else if tok.current() == endFrameToken {
+				if !f.rateSet {
+					err = missing(endFrameToken, f.name, required{"Name", f.nameSet}, required{"LongIdentifier", f.longIdentifierSet}, required{"ScalingUnit", f.scalingUnitSet}, required{"Rate", f.rateSet})
+					log.Err(err).Msg("frame could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())

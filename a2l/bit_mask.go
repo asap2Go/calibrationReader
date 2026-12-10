@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 
-	"github.com/rs/zerolog/log"
 )
 
 /*The BIT_MASK keyword can be used to mask out single bits of the value to be

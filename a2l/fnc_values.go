@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 // FncValues defines the way the data of a specific record layout is stored within the hex file.

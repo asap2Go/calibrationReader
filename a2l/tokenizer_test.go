@@ -1,12 +1,9 @@
 package a2l
 
 import (
-	"math/rand"
 	"os"
-	"regexp"
 	"strings"
 	"testing"
-	"unicode"
 )
 
 // Token counts produced by the former line/field based tokenizer; the
@@ -14,7 +11,7 @@ import (
 func TestTokenizerTokenCounts(t *testing.T) {
 	for file, want := range map[string]int{
 		"../testing/ASAP2_Demo_V171.a2l":             9825,
-		"../testing/ASAP2_Demo_V171_allKeywords.a2l": 10419,
+		"../testing/ASAP2_Demo_V171_allKeywords.a2l": 10421,
 	} {
 		b, err := os.ReadFile(file)
 		if err != nil {
@@ -40,31 +37,41 @@ func TestTokenizerCommentsAndStrings(t *testing.T) {
 	}
 }
 
-func TestCleanBytesStringMatchesRegexp(t *testing.T) {
-	re := regexp.MustCompile(`\\.`)
-	for _, in := range []string{`a\"b`, `x\\y`, "q\\\nz", `ä\öü`, `end\`, "plain", `C:\temp\file "\"q\""`} {
-		old := strings.TrimFunc(string(re.ReplaceAll([]byte(in), []byte("$1"))), func(r rune) bool { return !unicode.IsGraphic(r) })
-		if got := cleanBytesString([]byte(in)); got != old {
-			t.Errorf("%q: got %q want %q", in, got, old)
+// An escaped quotation mark becomes two quotation marks, every other
+// escape sequence stays, and the ends lose what cannot be printed.
+func TestCleanBytesString(t *testing.T) {
+	for in, want := range map[string]string{
+		`a\"b`:                 `a""b`,
+		`x\\y`:                 `x\\y`,
+		`"ends with \\"`:       `"ends with \\"`,
+		`\\\"`:                 `\\""`,
+		"q\\\nz":               "q\\\nz",
+		`ä\öü`:                 `ä\öü`,
+		`end\`:                 `end\`,
+		"plain":                "plain",
+		`C:\temp\file "\"q\""`: `C:\temp\file """q"""`,
+		"\x00\n keep \t\n\x01": " keep ",
+	} {
+		if got := cleanBytesString([]byte(in)); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
 		}
 	}
 }
 
-// In-place cleaning must match the former regexp on random inputs, too.
-func TestCleanBytesStringRandom(t *testing.T) {
-	re := regexp.MustCompile(`\\.`)
-	alphabet := []string{"a", "\\", "\n", "ä", "\"", " ", "\t", "€"}
-	r := rand.New(rand.NewSource(7))
-	for i := 0; i < 5000; i++ {
-		var b strings.Builder
-		for k := r.Intn(30); k > 0; k-- {
-			b.WriteString(alphabet[r.Intn(len(alphabet))])
-		}
-		in := b.String()
-		old := strings.TrimFunc(string(re.ReplaceAll([]byte(in), []byte("$1"))), func(r rune) bool { return !unicode.IsGraphic(r) })
-		if got := cleanBytesString([]byte(in)); got != old {
-			t.Fatalf("%q: got %q want %q", in, got, old)
-		}
+// A string with escaped quotation marks and words between them is one
+// token, and reads as it was meant.
+func TestTokenizerEscapedQuotationMarks(t *testing.T) {
+	in := `/begin MODULE m "reset for \"repeat stop\" and ""more words"" \\" x "\"" /end MODULE`
+	if _, err := buildTokenGeneratorFromString(in); err != nil {
+		t.Fatal(err)
+	}
+	got := tokens.strings()
+	want := []string{"/begin MODULE", "m", `"reset for ""repeat stop"" and ""more words"" \\"`, "x", `""""`, "/end MODULE", ""}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if text := unquote(got[2]); text != `reset for "repeat stop" and "more words" \` {
+		t.Errorf("the string reads %q", text)
 	}
 }
 

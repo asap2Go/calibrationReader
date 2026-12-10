@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/rs/zerolog/log"
 )
 
 type memoryLayout struct {
@@ -40,6 +39,11 @@ forLoop:
 				log.Err(err).Msg("memoryLayout could not be parsed")
 				break forLoop
 			} else if tok.current() == endMemoryLayoutToken {
+				if !ml.offsetSet {
+					err = missing(endMemoryLayoutToken, "", required{"PrgType", ml.prgTypeSet}, required{"Address", ml.addressSet}, required{"Size", ml.sizeSet}, required{"Offset", ml.offsetSet})
+					log.Err(err).Msg("memoryLayout could not be parsed")
+					break forLoop
+				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
