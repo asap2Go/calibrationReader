@@ -1,6 +1,7 @@
 package calibrationReader
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -21,12 +22,14 @@ func TestWarnings(t *testing.T) {
 	}
 
 	// the demo data file with a line that is no record, and without the
-	// second half of its last data record
+	// second half of its last data record; git checks the file out with
+	// the line ends of the system, so both kinds are split
 	text, err := os.ReadFile("testing/ASAP2_Demo_V171.hex")
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimRight(string(text), "\r\n\x1a"), "\r\n")
+	text = bytes.ReplaceAll(text, []byte("\r\n"), []byte("\n"))
+	lines := strings.Split(strings.TrimRight(string(text), "\n\x1a"), "\n")
 	if len(lines) < 100 {
 		t.Fatalf("%d lines in the demo data file", len(lines))
 	}
