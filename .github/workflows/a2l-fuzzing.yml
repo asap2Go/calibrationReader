@@ -11,12 +11,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: Set up Go
-      uses: actions/setup-go@v3
+      uses: actions/setup-go@v5
       with:
-        go-version: 1.19
+        go-version: stable
 
     - name: Run A2L Fuzzing
       run: go test ./a2l -run '^$' -fuzz='^FuzzParseA2L$' -fuzztime=60s
