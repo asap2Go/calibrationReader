@@ -19,10 +19,7 @@ jobs:
         go-version: stable
 
     - name: Create Coverage File
-      run: go test ./... -race -v -covermode atomic -coverprofile=covprofile ./...
-    
-    - name: Install goveralls
-      run: go install github.com/mattn/goveralls@latest
-    
+      run: go test -race -covermode atomic -coverprofile=covprofile ./...
+
     - name: Send Coverage Codacy
-      run: bash <(curl -Ls https://coverage.codacy.com/get.sh) report \ --force-coverage-parser go -r covprofile --project-token ${{ secrets.CODACY_PROJECT_TOKEN }}
+      run: bash <(curl -Ls https://coverage.codacy.com/get.sh) report --force-coverage-parser go -r covprofile --project-token ${{ secrets.CODACY_PROJECT_TOKEN }}
