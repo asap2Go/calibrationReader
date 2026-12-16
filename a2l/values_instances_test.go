@@ -326,3 +326,112 @@ func TestInstanceProblems(t *testing.T) {
 		t.Errorf("the instance beside those with problems: %v, %v", v.Raw, err)
 	}
 }
+
+// The elements of an array of records lie one record apart. How large a
+// record is has to agree with where the reader finds its values: every value
+// on the alignment border of its data type, and the record as a whole ending
+// on the largest of these borders, so that the next one starts with the same
+// gaps. For each layout the distance is given, and the places of all values
+// of three elements are compared: those of an element are those of the one
+// before it, moved by that distance, and no two values share a byte.
+func TestRecordsOfAnArrayDoNotOverlap(t *testing.T) {
+	const curve = `/begin AXIS_DESCR STD_AXIS NO_INPUT_QUANTITY NO_COMPU_METHOD 3 0 65535 /end AXIS_DESCR`
+	const twoAxes = curve + "\n" + `/begin AXIS_DESCR STD_AXIS NO_INPUT_QUANTITY NO_COMPU_METHOD 2 0 65535 /end AXIS_DESCR`
+	for _, c := range []struct {
+		name   string
+		layout string // the content of the record layout
+		kind   string // VALUE, CURVE, MAP, or AXIS for a TYPEDEF_AXIS
+		common string // MOD_COMMON
+		size   uint32
+		values int // of one element
+	}{
+		{"bytes only", `NO_AXIS_PTS_X 1 UBYTE AXIS_PTS_X 2 UBYTE INDEX_INCR DIRECT FNC_VALUES 3 UBYTE ROW_DIR DIRECT`, "CURVE", "", 7, 6},
+		// three words and three bytes are nine bytes; the next record starts on an even address
+		{"a byte at the end", `AXIS_PTS_X 1 UWORD INDEX_INCR DIRECT FNC_VALUES 2 UBYTE ROW_DIR DIRECT`, "CURVE", "", 10, 6},
+		{"a long and a byte", `FNC_VALUES 1 ULONG ROW_DIR DIRECT IDENTIFICATION 2 UBYTE`, "VALUE", "", 8, 1},
+		{"a byte and a long", `IDENTIFICATION 1 UBYTE FNC_VALUES 2 ULONG ROW_DIR DIRECT`, "VALUE", "", 8, 1},
+		{"a gap in the middle and at the end", `NO_AXIS_PTS_X 1 UBYTE AXIS_PTS_X 2 ULONG INDEX_INCR DIRECT FNC_VALUES 3 UWORD ROW_DIR DIRECT`, "CURVE", "", 24, 6},
+		{"64 bits", `NO_AXIS_PTS_X 1 UBYTE AXIS_PTS_X 2 FLOAT64_IEEE INDEX_INCR DIRECT FNC_VALUES 3 A_INT64 ROW_DIR DIRECT RESERVED 4 BYTE`, "CURVE", "", 64, 6},
+		// without gaps, as a compiler packs on request
+		{"packed", `NO_AXIS_PTS_X 1 UBYTE AXIS_PTS_X 2 UWORD INDEX_INCR DIRECT FNC_VALUES 3 ULONG ROW_DIR DIRECT`, "CURVE",
+			"ALIGNMENT_WORD 1 ALIGNMENT_LONG 1", 19, 6},
+		// a border larger than the value: every byte on an address that four divides
+		{"bytes on a border of four", `NO_AXIS_PTS_X 1 UBYTE AXIS_PTS_X 2 UBYTE INDEX_INCR DIRECT FNC_VALUES 3 UBYTE ROW_DIR DIRECT`, "CURVE",
+			"ALIGNMENT_BYTE 4", 28, 6},
+		{"floats on a border of eight", `FNC_VALUES 1 FLOAT32_IEEE ROW_DIR DIRECT`, "CURVE", "ALIGNMENT_FLOAT32_IEEE 8", 24, 3},
+		// a word and a byte, the word on a border of four as the layout says, not on any address as the module says
+		{"the border of the layout itself", `FNC_VALUES 1 UWORD ROW_DIR DIRECT IDENTIFICATION 2 UBYTE ALIGNMENT_WORD 4`, "VALUE", "ALIGNMENT_WORD 1", 4, 1},
+		// a point and its value in turn: a byte, a gap and a word for each point
+		{"points between the values", `AXIS_PTS_X 1 UBYTE INDEX_INCR DIRECT FNC_VALUES 2 UWORD ALTERNATE_WITH_X DIRECT`, "CURVE", "", 12, 6},
+		{"values before their point", `FNC_VALUES 1 UBYTE ALTERNATE_WITH_X DIRECT AXIS_PTS_X 2 UWORD INDEX_INCR DIRECT`, "CURVE", "", 12, 6},
+		// three X points, then for each of the two Y points the point and three words along X; the
+		// first Y point fills the gap before its words, the second one has a gap of its own
+		{"rows of a map behind their point", `AXIS_PTS_X 1 UBYTE INDEX_INCR DIRECT AXIS_PTS_Y 2 UBYTE INDEX_INCR DIRECT FNC_VALUES 3 UWORD ALTERNATE_WITH_Y DIRECT`, "MAP", "", 18, 11},
+		{"a map", `NO_AXIS_PTS_X 1 UBYTE NO_AXIS_PTS_Y 2 UBYTE AXIS_PTS_X 3 UWORD INDEX_INCR DIRECT AXIS_PTS_Y 4 UBYTE INDEX_INCR DIRECT FNC_VALUES 5 ULONG ROW_DIR DIRECT`, "MAP", "", 36, 11},
+		{"axis points behind their number", `NO_AXIS_PTS_X 1 UBYTE AXIS_PTS_X 2 ULONG INDEX_INCR DIRECT`, "AXIS", "", 16, 3},
+		{"axis points before their number", `AXIS_PTS_X 1 ULONG INDEX_INCR DIRECT NO_AXIS_PTS_X 2 UBYTE`, "AXIS", "", 16, 3},
+	} {
+		typedef := `/begin TYPEDEF_CHARACTERISTIC T "" ` + c.kind + ` RL 0 NO_COMPU_METHOD 0 1e12 `
+		switch c.kind {
+		case "CURVE":
+			typedef += curve
+		case "MAP":
+			typedef += twoAxes
+		}
+		typedef += ` /end TYPEDEF_CHARACTERISTIC`
+		if c.kind == "AXIS" {
+			typedef = `/begin TYPEDEF_AXIS T "" NO_INPUT_QUANTITY RL 0 NO_COMPU_METHOD 3 0 1e12 /end TYPEDEF_AXIS`
+		}
+		m := parseSnippet(t, `/begin MOD_COMMON "" `+c.common+` /end MOD_COMMON
+/begin RECORD_LAYOUT RL `+c.layout+` /end RECORD_LAYOUT
+`+typedef+`
+/begin INSTANCE I "" T 0x100 MATRIX_DIM 3 /end INSTANCE`)
+		if errs := m.InstanceErrors(); len(errs) != 0 {
+			t.Errorf("%s: %v", c.name, errs)
+			continue
+		}
+		// every number of points that is read is 3 or 2, the most there may be
+		b := make([]byte, 0x200)
+		for i := range b {
+			b[i] = 3
+		}
+		if strings.Contains(c.layout, "NO_AXIS_PTS_Y 2") {
+			for i := 0; i < 3; i++ {
+				b[i*int(c.size)+1] = 2 // the number of Y points is the second byte
+			}
+		}
+		mem := testMem{0x100, b}
+		var places [3][]valueLoc
+		taken := map[uint32]string{}
+		for k := range places {
+			name := "I[" + string(rune('0'+k)) + "]"
+			var err error
+			if c.kind == "AXIS" {
+				_, err = m.readAxisPts(name, mem, &places[k])
+			} else {
+				_, err = m.readCharacteristicT(name, mem, 0, &places[k])
+			}
+			if err != nil {
+				t.Errorf("%s: %s: %v", c.name, name, err)
+				continue
+			}
+			if len(places[k]) != c.values {
+				t.Errorf("%s: %s has %d values, want %d", c.name, name, len(places[k]), c.values)
+			}
+			for i, p := range places[k] {
+				if want := places[0][i].addr + uint32(k)*c.size; p.addr != want {
+					t.Errorf("%s: value %d of %s is at 0x%X, want 0x%X: a record of %d bytes after the one before", c.name, i, name, p.addr, want, c.size)
+				}
+				if end := 0x100 + uint32(k+1)*c.size; p.addr+DataTypeSize(p.dt) > end {
+					t.Errorf("%s: value %d of %s at 0x%X lies in the room of the next record, which starts at 0x%X", c.name, i, name, p.addr, end)
+				}
+				for a := p.addr; a < p.addr+DataTypeSize(p.dt); a++ {
+					if other, ok := taken[a]; ok {
+						t.Errorf("%s: the byte at 0x%X belongs to %s and to %s", c.name, a, other, name)
+					}
+					taken[a] = name
+				}
+			}
+		}
+	}
+}

@@ -630,29 +630,51 @@ func (m *Module) characteristicSize(c *Characteristic) (uint32, error) {
 	return recordSize(li, ndims, maxPts, valBlk), nil
 }
 
-// recordSize is the size of a record with the given (maximum) dimensions,
-// including the alignment gaps between its elements.
+// recordSize is the room one record with the given (maximum) dimensions
+// takes in an array of such records: the distance from one record to the
+// next.
+//
+// The values are placed as the reader places them, each one on the alignment
+// border of its data type, which leaves gaps between values and, where the
+// border is larger than the value, between the values of one block. The end
+// is moved up to the largest border in use, as a compiler does for the
+// elements of an array: only then does the next record start on a border
+// where its values get the same gaps, and no value of one record lies in the
+// room of the next. The array itself is taken to start on that border.
 func recordSize(li *layoutInfo, ndims int, maxPts [5]int, valBlk []int) uint32 {
 	var pos uint32
-	adv := func(dt DataTypeEnum, n int) {
+	border := uint32(1)
+	values := func(dt DataTypeEnum, n int) {
 		size, class := dataTypeInfo(dt)
-		if a := li.align[class]; a > 1 && pos%a != 0 {
-			pos += a - pos%a
+		if n <= 0 || size == 0 {
+			return
 		}
-		pos += size * uint32(n)
+		step := size
+		if a := li.align[class]; a > 1 {
+			if a > border {
+				border = a
+			}
+			if pos%a != 0 {
+				pos += a - pos%a
+			}
+			if step%a != 0 {
+				step += a - step%a // every value on its border, not only the first
+			}
+		}
+		pos += uint32(n-1)*step + size
 	}
 	block := func(dt DataTypeEnum, n int, at AddrTypeEnum) {
 		switch at {
 		case PBYTE:
-			adv(UBYTE, 1)
+			values(UBYTE, 1)
 		case PWORD:
-			adv(UWORD, 1)
+			values(UWORD, 1)
 		case PLONG:
-			adv(ULONG, 1)
+			values(ULONG, 1)
 		case PLONGLONG:
-			adv(AUint64, 1)
+			values(AUint64, 1)
 		default:
-			adv(dt, n)
+			values(dt, n)
 		}
 	}
 	pts := func(d int) int {
@@ -661,15 +683,50 @@ func recordSize(li *layoutInfo, ndims int, maxPts [5]int, valBlk []int) uint32 {
 		}
 		return maxPts[d]
 	}
+	// the axis whose points lie between the function values, see readAlternate
+	alternate := -1
+	if valBlk == nil && ndims <= 2 {
+		switch li.rl.FncValues.IndexMode {
+		case AlternateWithX:
+			alternate = 0
+		case AlternateWithY:
+			alternate = 1
+		}
+		if alternate >= ndims {
+			alternate = -1
+		}
+	}
 	for _, e := range li.el {
 		switch e.kind {
 		case rlAxisPts:
-			block(e.datatype, pts(e.dim), e.addr)
+			if e.dim != alternate {
+				block(e.datatype, pts(e.dim), e.addr)
+			}
 		case rlAxisRescale:
 			block(e.datatype, 2*e.maxPairs, e.addr)
 		case rlReserved:
 			pos += e.size
 		case rlFncValues:
+			if alternate >= 0 {
+				axisType, axisPosition, inner := li.rl.AxisPtsX.Datatype, li.rl.AxisPtsX.Position, 1
+				if alternate == 1 {
+					axisType, axisPosition = li.rl.AxisPtsY.Datatype, li.rl.AxisPtsY.Position
+				}
+				if ndims == 2 {
+					inner = pts(1 - alternate)
+				}
+				axisFirst := axisPosition < li.rl.FncValues.Position
+				for i := pts(alternate); i > 0; i-- {
+					if axisFirst {
+						values(axisType, 1)
+					}
+					values(e.datatype, inner)
+					if !axisFirst {
+						values(axisType, 1)
+					}
+				}
+				continue
+			}
 			n := 1
 			if valBlk != nil {
 				for _, d := range valBlk {
@@ -682,8 +739,11 @@ func recordSize(li *layoutInfo, ndims int, maxPts [5]int, valBlk []int) uint32 {
 			}
 			block(e.datatype, n, e.addr)
 		default:
-			adv(e.datatype, 1)
+			values(e.datatype, 1)
 		}
+	}
+	if pos%border != 0 {
+		pos += border - pos%border
 	}
 	return pos
 }
