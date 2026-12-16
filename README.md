@@ -475,7 +475,8 @@ Not implemented:
   encodings, both data file readers and the CDF reader, for example
   `go test -run '^$' -fuzz FuzzParseA2L -fuzztime 1m ./a2l`. `tools/fuzz.sh` and
   `tools/fuzz.ps1` run all targets one after the other, each for one minute or for the time given
-  (`tools/fuzz.sh 10s`).
+  (`tools/fuzz.sh 10s`). With `-keep` (`-Keep`) the inputs a run collects are written to
+  `testdata/fuzz` of the packages instead of the build cache of Go, to be committed now and then.
 
 ## Repository layout
 ```
