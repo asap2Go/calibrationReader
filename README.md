@@ -521,7 +521,6 @@ internal/options/ what the options of the readers (WithLogger, WithParallelism) 
 cmd/a2lvalues/   dump all values of an A2L/HEX pair as JSON, quality report
 cmd/a2lset/      change values and write a new data file
 testing/         all test data: the ASAM demo files used by the tests of every package
-vendor/          the dependencies, so the module builds without network access
 ```
 
 ## Disclaimer
