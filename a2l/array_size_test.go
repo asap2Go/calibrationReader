@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseArraySize
@@ -14,7 +13,7 @@ import (
 
 func TestParseArraySize_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid array size
 	tokenList = []string{emptyToken, "1"}
 	tok := newTokenGenerator()
@@ -26,7 +25,7 @@ func TestParseArraySize_Valid(t *testing.T) {
 
 func TestParseArraySize_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty array size
 	tokenList = []string{emptyToken, emptyToken}
 	tok := newTokenGenerator()
@@ -38,7 +37,7 @@ func TestParseArraySize_Empty(t *testing.T) {
 
 func TestParseArraySize_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid array size
 	tokenList = []string{emptyToken, beginA2mlToken}
 	tok := newTokenGenerator()
@@ -50,7 +49,7 @@ func TestParseArraySize_UnexpectedKeyword(t *testing.T) {
 
 func TestParseArraySize_InvalidArraySize_1(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid array size
 	tokenList = []string{emptyToken, "a"}
 	tok := newTokenGenerator()
@@ -62,7 +61,7 @@ func TestParseArraySize_InvalidArraySize_1(t *testing.T) {
 
 func TestParseArraySize_InvalidArraySize_2(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid array size
 	tokenList = []string{emptyToken, "-25.3"}
 	tok := newTokenGenerator()

@@ -46,10 +46,9 @@ import (
     "github.com/asap2Go/calibrationReader/a2l"
 )
 ```
-The module needs Go 1.26 or newer, which its dependencies ask for (golang.org/x/sys), and is
-developed with Go 1.27; the tests run on Linux and Windows.
-Its only dependencies are [zerolog](https://github.com/rs/zerolog) and
-[float16](https://github.com/x448/float16).
+The module needs Go 1.21 or newer, the first version with `log/slog`, and is developed with
+Go 1.27; the tests run on Linux and Windows.
+Its only dependency is [float16](https://github.com/x448/float16).
 
 ## Quick start
 ```go
@@ -359,15 +358,16 @@ meaning of the values is not part of the A2L: it is defined by the standard of t
   conversion or an axis that does not exist), `m.InstanceErrors()`, `m.VariantErrors()`,
   `cd.CheckEPK()`, `cd.SegmentCoverage()`, and the errors of `ReadValues` and `ReadAllValues`.
 - **Logging.** The library is silent by default: it writes nothing to stderr, creates no files
-  and leaves the global [zerolog](https://github.com/rs/zerolog) logger and level alone.
-  To see what the parsers report, pass a logger:
+  and leaves the default logger of `log/slog` alone. To see what the parsers report, pass a
+  logger of the standard library:
   ```go
-  logger := zerolog.New(os.Stderr).Level(zerolog.WarnLevel).With().Timestamp().Logger()
-  calibrationReader.SetLogger(logger) // before ReadCalibration
+  handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})
+  calibrationReader.SetLogger(slog.New(handler)) // before ReadCalibration; nil switches it off
   ```
-  The A2L parser reports every parsed keyword at info level, so `WarnLevel` is the level for
-  normal use. The parsers log from several goroutines, so a writer other than a file or
-  stderr has to be wrapped in `zerolog.SyncWriter`.
+  Errors of the parsers are logged at error level (and returned), what a parser put right or
+  left out at warn level, and everything else at debug level: the A2L parser reports every
+  parsed keyword there, so `slog.LevelWarn` is the level for normal use. The parsers log from
+  several goroutines, which the handlers of `log/slog` are made for.
   `calibrationReader.LogToFile("calibReader.log")` logs warnings and errors to a
   file and to stderr. The packages `a2l`, `ihex32` and `srec19` each have their own
   `SetLogger` for use on their own.
@@ -485,6 +485,7 @@ ihex32/, srec19/ parsers for Intel HEX and Motorola S19
 cdfx/            reader for CDF files (.cdfx)
 memory/          the memory image both parsers produce
 internal/fastio/ parallel file reading
+internal/logging/ the logger that writes nothing, which every package has by default
 cmd/a2lvalues/   dump all values of an A2L/HEX pair as JSON, quality report
 cmd/a2lset/      change values and write a new data file
 testing/         all test data: the ASAM demo files used by the tests of every package
@@ -496,6 +497,6 @@ vendor/          the dependencies, so the module builds without network access
  Feedback is always appreciated.
 
 ## Dependencies and Licensing
- The dependencies outside the Go standard library are zerolog and float16.
+ The only dependency outside the Go standard library is float16.
  The package is - and will always be - released under MIT license.
  Feel free to do with it what you want :)

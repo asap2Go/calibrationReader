@@ -40,30 +40,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("distOpy could not be parsed")
+			log.Error("distOpy could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("distOpY could not be parsed")
+			log.Error("distOpY could not be parsed", "err", err)
 			break forLoop
 		} else if !doy.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("distOpy position could not be parsed")
+				log.Error("distOpy position could not be parsed", "err", err)
 				break forLoop
 			}
 			doy.Position = uint16(buf)
 			doy.PositionSet = true
-			log.Info().Msg("distOpy position successfully parsed")
+			log.Debug("distOpy position successfully parsed")
 		} else if !doy.DatatypeSet {
 			doy.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("distOpy datatype could not be parsed")
+				log.Error("distOpy datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			doy.DatatypeSet = true
-			log.Info().Msg("distOpy datatype successfully parsed")
+			log.Debug("distOpy datatype successfully parsed")
 			break forLoop
 		}
 	}

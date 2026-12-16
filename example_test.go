@@ -8,7 +8,7 @@ import (
 	calibrationReader "github.com/asap2Go/calibrationReader"
 	"github.com/asap2Go/calibrationReader/a2l"
 	"github.com/asap2Go/calibrationReader/cdfx"
-	"github.com/rs/zerolog"
+	"log/slog"
 )
 
 const (
@@ -197,12 +197,12 @@ func ExampleCalibrationData_Module_a2lOnly() {
 	// ASAM.C.SCALAR.UBYTE.IDENTICAL VALUE 0x810000
 }
 
-// The library logs nothing by default. Pass a logger to see the warnings and
-// errors of the parsers; zerolog.Nop() switches logging off again.
+// The library logs nothing by default. Pass a logger of log/slog to see the
+// warnings and errors of the parsers; nil switches logging off again.
 func ExampleSetLogger() {
-	logger := zerolog.New(os.Stderr).Level(zerolog.WarnLevel).With().Timestamp().Logger()
-	calibrationReader.SetLogger(logger)
-	defer calibrationReader.SetLogger(zerolog.Nop())
+	handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})
+	calibrationReader.SetLogger(slog.New(handler))
+	defer calibrationReader.SetLogger(nil)
 
 	if _, err := calibrationReader.ReadCalibration(demoA2L, demoHex); err != nil {
 		fmt.Println(err)

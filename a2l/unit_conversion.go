@@ -21,32 +21,32 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("unitConversion could not be parsed")
+			log.Error("unitConversion could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("unitConversion could not be parsed")
+			log.Error("unitConversion could not be parsed", "err", err)
 			break forLoop
 		} else if !uc.gradientSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("unitConversion gradient could not be parsed")
+				log.Error("unitConversion gradient could not be parsed", "err", err)
 				break forLoop
 			}
 			uc.gradient = buf
 			uc.gradientSet = true
-			log.Info().Msg("unitConversion gradient successfully parsed")
+			log.Debug("unitConversion gradient successfully parsed")
 		} else if !uc.offsetSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("unitConversion offset could not be parsed")
+				log.Error("unitConversion offset could not be parsed", "err", err)
 				break forLoop
 			}
 			uc.offset = buf
 			uc.offsetSet = true
-			log.Info().Msg("unitConversion offset successfully parsed")
+			log.Debug("unitConversion offset successfully parsed")
 			break forLoop
 		}
 	}

@@ -88,8 +88,8 @@ func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, e
 		for e := range errChan {
 			if e != nil {
 				firstErr = e
+				log.Error("parser encountered an error", "err", e)
 			}
-			log.Err(e).Msg("parser encountered an error:")
 		}
 		return cd, firstErr
 	}
@@ -106,13 +106,13 @@ func readA2L(wg *sync.WaitGroup, ca chan a2l.A2L, ce chan error, a2lFilePath str
 	defer wg.Done()
 	a, err := a2l.ParseFromFile(a2lFilePath)
 	if err != nil {
-		log.Err(err).Msg("could not parse a2l:")
+		log.Error("could not parse a2l:", "err", err)
 		ce <- err //send an error via channel to signal it to the main thread
 		close(ca)
 	} else {
 		ca <- a
 		close(ca) //send the successfully parsed a2l structure to the main thread
-		log.Info().Msg("parsed a2l file")
+		log.Debug("parsed a2l file")
 	}
 }
 
@@ -123,12 +123,12 @@ func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePa
 	defer close(ch)
 	h, err := ReadDataFile(hexFilePath)
 	if err != nil {
-		log.Err(err).Msg("could not parse hex:")
+		log.Error("could not parse hex:", "err", err)
 		ce <- err //send an error via channel to signal it to the main thread
 		return
 	}
 	ch <- h //send the successfully parsed memory image to the main thread
-	log.Info().Msg("parsed hex file")
+	log.Debug("parsed hex file")
 }
 
 // ReadDataFile reads a data file without a description file. The kind of
@@ -152,7 +152,7 @@ func ReadDescription(a2lFilePath string) (CalibrationData, error) {
 	var cd CalibrationData
 	a, err := a2l.ParseFromFile(a2lFilePath)
 	if err != nil {
-		log.Err(err).Msg("could not parse a2l:")
+		log.Error("could not parse a2l:", "err", err)
 		return cd, err
 	}
 	cd.A2l = a

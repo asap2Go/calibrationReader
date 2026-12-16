@@ -26,30 +26,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("reserved could not be parsed")
+			log.Error("reserved could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("reserved could not be parsed")
+			log.Error("reserved could not be parsed", "err", err)
 			break forLoop
 		} else if !r.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("reserved position could not be parsed")
+				log.Error("reserved position could not be parsed", "err", err)
 				break forLoop
 			}
 			r.Position = uint16(buf)
 			r.PositionSet = true
-			log.Info().Msg("reserved position successfully parsed")
+			log.Debug("reserved position successfully parsed")
 		} else if !r.DataSizeSet {
 			r.DataSize, err = parseDataSizeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("reserved dataSize could not be parsed")
+				log.Error("reserved dataSize could not be parsed", "err", err)
 				break forLoop
 			}
 			r.DataSizeSet = true
-			log.Info().Msg("reserved dataSize successfully parsed")
+			log.Debug("reserved dataSize successfully parsed")
 			break forLoop
 		}
 	}

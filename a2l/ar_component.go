@@ -37,30 +37,30 @@ forLoop:
 		case arPrototypeOfToken:
 			ac.arPrototypeOf, err = parseArPrototypeOf(tok)
 			if err != nil {
-				log.Err(err).Msg("arComponent arPrototypeOf could not be parsed")
+				log.Error("arComponent arPrototypeOf could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("arComponent arPrototypeOf successfully parsed")
+			log.Debug("arComponent arPrototypeOf successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("arComponent could not be parsed")
+				log.Error("arComponent could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endArComponentToken {
 				if !ac.componentTypeSet {
 					err = missing(endArComponentToken, ac.componentType, required{"ComponentType", ac.componentTypeSet})
-					log.Err(err).Msg("arComponent could not be parsed")
+					log.Error("arComponent could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("arComponent could not be parsed")
+				log.Error("arComponent could not be parsed", "err", err)
 				break forLoop
 			} else if !ac.componentTypeSet {
 				ac.componentType = tok.current()
 				ac.componentTypeSet = true
-				log.Info().Msg("arComponent componentType successfully parsed")
+				log.Debug("arComponent componentType successfully parsed")
 			}
 		}
 	}

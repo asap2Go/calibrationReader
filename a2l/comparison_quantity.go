@@ -16,14 +16,14 @@ func parseComparisonQuantity(tok *tokenGenerator) (comparisonQuantity, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("comparisonQuantity name could not be parsed")
+		log.Error("comparisonQuantity name could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("comparisonQuantity name could not be parsed")
+		log.Error("comparisonQuantity name could not be parsed", "err", err)
 	} else if !cq.nameSet {
 		cq.name = tok.current()
 		cq.nameSet = true
-		log.Info().Msg("comparisonQuantity name successfully parsed")
+		log.Debug("comparisonQuantity name successfully parsed")
 	}
 	return cq, err
 }

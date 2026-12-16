@@ -17,14 +17,14 @@ func parseAddrEpk(tok *tokenGenerator) (addrEpk, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("addrEpk could not be parsed")
+		log.Error("addrEpk could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("addrEpk could not be parsed")
+		log.Error("addrEpk could not be parsed", "err", err)
 	} else if !ae.addressSet {
 		ae.address = tok.current()
 		ae.addressSet = true
-		log.Info().Msg("addrEpk address successfully parsed")
+		log.Debug("addrEpk address successfully parsed")
 	}
 	return ae, err
 }

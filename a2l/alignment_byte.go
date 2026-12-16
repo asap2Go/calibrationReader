@@ -21,19 +21,19 @@ func parseAlignmentByte(tok *tokenGenerator) (alignmentByte, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("alignmentByte could not be parsed")
+		log.Error("alignmentByte could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("alignmentByte could not be parsed")
+		log.Error("alignmentByte could not be parsed", "err", err)
 	} else if !ab.AlignmentBorderSet {
 		var buf uint64
 		buf, err = strconv.ParseUint(tok.current(), 10, 16)
 		if err != nil {
-			log.Err(err).Msg("alignmentByte alignmentBorder could not be parsed")
+			log.Error("alignmentByte alignmentBorder could not be parsed", "err", err)
 		}
 		ab.AlignmentBorder = uint16(buf)
 		ab.AlignmentBorderSet = true
-		log.Info().Msg("alignmentByte alignmentBorder successfully parsed")
+		log.Debug("alignmentByte alignmentBorder successfully parsed")
 	}
 	return ab, err
 }

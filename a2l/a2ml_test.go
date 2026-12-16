@@ -1,16 +1,15 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //write a unit test for parseA2ML that checks the following:
 
 func TestParseA2ML_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid a2ml file
 	tokenList = []string{"/begin A2ML", "1.0", "stuff", "stuff", "stuff", "/end A2ML"}
 	tok := newTokenGenerator()
@@ -22,7 +21,7 @@ func TestParseA2ML_Valid(t *testing.T) {
 
 func TestParseA2ML_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty a2ml file
 	tokenList = []string{emptyToken, emptyToken}
 	tok := newTokenGenerator()

@@ -16,14 +16,14 @@ func parseDefaultValue(tok *tokenGenerator) (DefaultValue, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("defaultValue could not be parsed")
+		log.Error("defaultValue could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("defaultValue could not be parsed")
+		log.Error("defaultValue could not be parsed", "err", err)
 	} else if !dv.DisplayStringSet {
 		dv.DisplayString = tok.current()
 		dv.DisplayStringSet = true
-		log.Info().Msg("defaultValue displayString successfully parsed")
+		log.Debug("defaultValue displayString successfully parsed")
 	}
 	return dv, err
 }

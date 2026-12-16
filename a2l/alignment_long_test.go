@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseAlignmentLong
@@ -14,7 +13,7 @@ import (
 
 func TestParseAlignmentLong_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid alignmentLong
 	tokenList = []string{emptyToken, "8"}
 	tok := newTokenGenerator()
@@ -26,7 +25,7 @@ func TestParseAlignmentLong_Valid(t *testing.T) {
 
 func TestParseAlignmentLong_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty alignmentLong
 	tokenList = []string{emptyToken, emptyToken}
 	tok := newTokenGenerator()
@@ -38,7 +37,7 @@ func TestParseAlignmentLong_Empty(t *testing.T) {
 
 func TestParseAlignmentLong_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid alignmentLong
 	tokenList = []string{emptyToken, beginAxisDescrToken}
 	tok := newTokenGenerator()
@@ -50,7 +49,7 @@ func TestParseAlignmentLong_UnexpectedKeyword(t *testing.T) {
 
 func TestParseAlignmentLong_Invalid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid alignmentLong
 	tokenList = []string{emptyToken, "3.9"}
 	tok := newTokenGenerator()

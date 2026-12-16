@@ -16,14 +16,14 @@ func parseEcu(tok *tokenGenerator) (ecu, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("ecu could not be parsed")
+		log.Error("ecu could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("ecu could not be parsed")
+		log.Error("ecu could not be parsed", "err", err)
 	} else if !e.controlUnitSet {
 		e.controlUnit = tok.current()
 		e.controlUnitSet = true
-		log.Info().Msg("ecu controlUnit successfully parsed")
+		log.Debug("ecu controlUnit successfully parsed")
 	}
 	return e, err
 }

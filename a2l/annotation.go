@@ -22,36 +22,36 @@ forLoop:
 		case annotationLabelToken:
 			an.annotationLabel, err = parseAnnotationLabel(tok)
 			if err != nil {
-				log.Err(err).Msg("annotation annotationLabel could not be parsed")
+				log.Error("annotation annotationLabel could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("annotation annotationLabel successfully parsed")
+			log.Debug("annotation annotationLabel successfully parsed")
 		case annotationOriginToken:
 			an.annotationOrigin, err = parseAnnotationOrigin(tok)
 			if err != nil {
-				log.Err(err).Msg("annotation annotationOrigin could not be parsed")
+				log.Error("annotation annotationOrigin could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("annotation annotationOrigin successfully parsed")
+			log.Debug("annotation annotationOrigin successfully parsed")
 		case beginAnnotationTextToken:
 			var buf annotationText
 			buf, err = parseAnnotationText(tok)
 			if err != nil {
-				log.Err(err).Msg("annotation annotationText could not be parsed")
+				log.Error("annotation annotationText could not be parsed", "err", err)
 				break forLoop
 			}
 			an.annotationText = append(an.annotationText, buf)
-			log.Info().Msg("annotation annotationText successfully parsed")
+			log.Debug("annotation annotationText successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("annotation could not be parsed")
+				log.Error("annotation could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endAnnotationToken {
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("annotation could not be parsed")
+				log.Error("annotation could not be parsed", "err", err)
 				break forLoop
 			}
 		}

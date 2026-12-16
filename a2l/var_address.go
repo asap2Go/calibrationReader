@@ -18,15 +18,15 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("varAddress could not be parsed")
+			log.Error("varAddress could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endVarAddressToken {
 			va.addressSet = true
-			log.Info().Msg("varAddress address successfully parsed")
+			log.Debug("varAddress address successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("varAddress could not be parsed")
+			log.Error("varAddress could not be parsed", "err", err)
 			break forLoop
 		} else if !va.addressSet {
 			va.address = append(va.address, tok.current())

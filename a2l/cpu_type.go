@@ -16,14 +16,14 @@ func parseCpuType(tok *tokenGenerator) (cpuType, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("cpuType could not be parsed")
+		log.Error("cpuType could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("cpuType could not be parsed")
+		log.Error("cpuType could not be parsed", "err", err)
 	} else if !ct.cpuSet {
 		ct.cpu = tok.current()
 		ct.cpuSet = true
-		log.Info().Msg("cpuType cpu successfully parsed")
+		log.Debug("cpuType cpu successfully parsed")
 	}
 	return ct, err
 }

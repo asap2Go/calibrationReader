@@ -16,14 +16,14 @@ func parseEpk(tok *tokenGenerator) (epk, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("epk could not be parsed")
+		log.Error("epk could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("epk could not be parsed")
+		log.Error("epk could not be parsed", "err", err)
 	} else if !e.identifierSet {
 		e.identifier = tok.current()
 		e.identifierSet = true
-		log.Info().Msg("epk identifier successfully parsed")
+		log.Debug("epk identifier successfully parsed")
 	}
 	return e, err
 }

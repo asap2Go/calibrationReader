@@ -21,30 +21,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("noAxisPtsz could not be parsed")
+			log.Error("noAxisPtsz could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("noAxisPtsZ could not be parsed")
+			log.Error("noAxisPtsZ could not be parsed", "err", err)
 			break forLoop
 		} else if !napz.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("noAxisPtsz position could not be parsed")
+				log.Error("noAxisPtsz position could not be parsed", "err", err)
 				break forLoop
 			}
 			napz.Position = uint16(buf)
 			napz.PositionSet = true
-			log.Info().Msg("noAxisPtsz position successfully parsed")
+			log.Debug("noAxisPtsz position successfully parsed")
 		} else if !napz.DatatypeSet {
 			napz.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("noAxisPtsz datatype could not be parsed")
+				log.Error("noAxisPtsz datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			napz.DatatypeSet = true
-			log.Info().Msg("noAxisPtsz datatype successfully parsed")
+			log.Debug("noAxisPtsz datatype successfully parsed")
 			break forLoop
 		}
 	}

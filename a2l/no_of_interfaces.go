@@ -17,19 +17,19 @@ func parseNoOfInterfaces(tok *tokenGenerator) (noOfInterfaces, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("noOfInterfaces could not be parsed: unexpected end of file")
+		log.Error("noOfInterfaces could not be parsed: unexpected end of file", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("noOfInterfaces could not be parsed")
+		log.Error("noOfInterfaces could not be parsed", "err", err)
 	} else if !noi.numSet {
 		var buf uint64
 		buf, err = strconv.ParseUint(tok.current(), 10, 16)
 		if err != nil {
-			log.Err(err).Msg("attribute num could not be parsed")
+			log.Error("attribute num could not be parsed", "err", err)
 		}
 		noi.num = uint16(buf)
 		noi.numSet = true
-		log.Info().Msg("noOfInterfaces num successfully parsed")
+		log.Debug("noOfInterfaces num successfully parsed")
 	}
 	return noi, err
 }

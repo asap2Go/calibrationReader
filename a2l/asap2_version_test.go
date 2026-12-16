@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseAsap2Version
@@ -14,7 +13,7 @@ import (
 
 func TestParseAsap2Version_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid asap2 version
 	tokenList = []string{asap2VersionToken, "1", "0"}
 	tok := newTokenGenerator()
@@ -26,7 +25,7 @@ func TestParseAsap2Version_Valid(t *testing.T) {
 
 func TestParseAsap2Version_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty asap2 version
 	tokenList = []string{asap2VersionToken, emptyToken, emptyToken}
 	tok := newTokenGenerator()
@@ -38,7 +37,7 @@ func TestParseAsap2Version_Empty(t *testing.T) {
 
 func TestParseAsap2Version_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid asap2 version
 	tokenList = []string{asap2VersionToken, beginA2mlToken, endA2mlToken}
 	tok := newTokenGenerator()
@@ -50,7 +49,7 @@ func TestParseAsap2Version_UnexpectedKeyword(t *testing.T) {
 
 func TestParseAsap2Version_InvalidAsap2Version_1(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid asap2 version
 	tokenList = []string{asap2VersionToken, "a", "0"}
 	tok := newTokenGenerator()
@@ -62,7 +61,7 @@ func TestParseAsap2Version_InvalidAsap2Version_1(t *testing.T) {
 
 func TestParseAsap2Version_InvalidAsap2Version_2(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid asap2 version
 	tokenList = []string{asap2VersionToken, "1", "a"}
 	tok := newTokenGenerator()

@@ -26,14 +26,14 @@ func parseEcuCalibrationOffset(tok *tokenGenerator) (ecuCalibrationOffset, error
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("ecuCalibrationOffset could not be parsed")
+		log.Error("ecuCalibrationOffset could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("ecuCalibrationOffset could not be parsed")
+		log.Error("ecuCalibrationOffset could not be parsed", "err", err)
 	} else if !eco.offsetSet {
 		eco.offset = tok.current()
 		eco.offsetSet = true
-		log.Info().Msg("ecuCalibrationOffset offset successfully parsed")
+		log.Debug("ecuCalibrationOffset offset successfully parsed")
 	}
 	return eco, err
 }

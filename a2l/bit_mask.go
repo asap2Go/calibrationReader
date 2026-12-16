@@ -36,14 +36,14 @@ func parseBitMask(tok *tokenGenerator) (bitMask, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("bitMask could not be parsed")
+		log.Error("bitMask could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("bitMask could not be parsed")
+		log.Error("bitMask could not be parsed", "err", err)
 	} else if !bm.maskSet {
 		bm.mask = tok.current()
 		bm.maskSet = true
-		log.Info().Msg("bitMask mask successfully parsed")
+		log.Debug("bitMask mask successfully parsed")
 	}
 	return bm, err
 }

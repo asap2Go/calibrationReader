@@ -21,32 +21,32 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("limits could not be parsed")
+			log.Error("limits could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("limits could not be parsed")
+			log.Error("limits could not be parsed", "err", err)
 			break forLoop
 		} else if !l.lowerLimitSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("limits lowerLimit could not be parsed")
+				log.Error("limits lowerLimit could not be parsed", "err", err)
 				break forLoop
 			}
 			l.lowerLimit = buf
 			l.lowerLimitSet = true
-			log.Info().Msg("limits lowerLimit successfully parsed")
+			log.Debug("limits lowerLimit successfully parsed")
 		} else if !l.upperLimitSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("limits upperLimit could not be parsed")
+				log.Error("limits upperLimit could not be parsed", "err", err)
 				break forLoop
 			}
 			l.upperLimit = buf
 			l.upperLimitSet = true
-			log.Info().Msg("limits upperLimit successfully parsed")
+			log.Debug("limits upperLimit successfully parsed")
 			break forLoop
 		}
 	}

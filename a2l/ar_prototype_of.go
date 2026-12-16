@@ -19,14 +19,14 @@ func parseArPrototypeOf(tok *tokenGenerator) (arPrototypeOf, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("arPrototypeOf could not be parsed")
+		log.Error("arPrototypeOf could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("arPrototypeOf could not be parsed")
+		log.Error("arPrototypeOf could not be parsed", "err", err)
 	} else if !apo.nameSet {
 		apo.name = tok.current()
 		apo.nameSet = true
-		log.Info().Msg("arPrototypeOf name successfully parsed")
+		log.Debug("arPrototypeOf name successfully parsed")
 	}
 	return apo, err
 }

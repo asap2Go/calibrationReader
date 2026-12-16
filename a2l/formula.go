@@ -20,27 +20,27 @@ forLoop:
 		case formulaInvToken:
 			f.formulaInv, err = parseFormulaInv(tok)
 			if err != nil {
-				log.Err(err).Msg("formula formulaInv could not be parsed")
+				log.Error("formula formulaInv could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("formula formulaInv successfully parsed")
+			log.Debug("formula formulaInv successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("formula could not be parsed")
+				log.Error("formula could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endFormulaToken {
 				if len(f.fx) == 0 {
 					err = missing(endFormulaToken, "", required{"f(x)", false})
-					log.Err(err).Msg("formula could not be parsed")
+					log.Error("formula could not be parsed", "err", err)
 					break forLoop
 				}
 				f.fxSet = true
-				log.Info().Msg("formula fx successfully parsed")
+				log.Debug("formula fx successfully parsed")
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("formula could not be parsed")
+				log.Error("formula could not be parsed", "err", err)
 				break forLoop
 			} else if !f.fxSet {
 				f.fx = append(f.fx, tok.current())

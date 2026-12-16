@@ -18,15 +18,15 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("inMeasurement could not be parsed")
+			log.Error("inMeasurement could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endInMeasurementToken {
 			im.identifierSet = true
-			log.Info().Msg("inMeasurement identifier successfully parsed")
+			log.Debug("inMeasurement identifier successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("inMeasurement could not be parsed")
+			log.Error("inMeasurement could not be parsed", "err", err)
 			break forLoop
 		} else if !im.identifierSet {
 			im.identifier = append(im.identifier, tok.current())

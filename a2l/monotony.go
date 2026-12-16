@@ -16,17 +16,17 @@ func parseMonotony(tok *tokenGenerator) (Monotony, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("monotony could not be parsed")
+		log.Error("monotony could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("monotony could not be parsed")
+		log.Error("monotony could not be parsed", "err", err)
 	} else if !m.monotonySet {
 		m.monotony, err = parseMonotonyTypeEnum(tok)
 		if err != nil {
-			log.Err(err).Msg("monotony monotony could not be parsed")
+			log.Error("monotony monotony could not be parsed", "err", err)
 		}
 		m.monotonySet = true
-		log.Info().Msg("monotony monotony successfully parsed")
+		log.Debug("monotony monotony successfully parsed")
 	}
 	return m, err
 }

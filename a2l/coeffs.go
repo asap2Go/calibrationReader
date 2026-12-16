@@ -29,72 +29,72 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("coeffs could not be parsed")
+			log.Error("coeffs could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("coeffs could not be parsed")
+			log.Error("coeffs could not be parsed", "err", err)
 			break forLoop
 		} else if !co.ASet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffs a could not be parsed")
+				log.Error("coeffs a could not be parsed", "err", err)
 				break forLoop
 			}
 			co.A = buf
 			co.ASet = true
-			log.Info().Msg("coeffs a successfully parsed")
+			log.Debug("coeffs a successfully parsed")
 		} else if !co.BSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffs b could not be parsed")
+				log.Error("coeffs b could not be parsed", "err", err)
 				break forLoop
 			}
 			co.B = buf
 			co.BSet = true
-			log.Info().Msg("coeffs b successfully parsed")
+			log.Debug("coeffs b successfully parsed")
 		} else if !co.CSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffs c could not be parsed")
+				log.Error("coeffs c could not be parsed", "err", err)
 				break forLoop
 			}
 			co.C = buf
 			co.CSet = true
-			log.Info().Msg("coeffs c successfully parsed")
+			log.Debug("coeffs c successfully parsed")
 		} else if !co.DSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffs d could not be parsed")
+				log.Error("coeffs d could not be parsed", "err", err)
 				break forLoop
 			}
 			co.D = buf
 			co.DSet = true
-			log.Info().Msg("coeffs d successfully parsed")
+			log.Debug("coeffs d successfully parsed")
 		} else if !co.ESet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffs e could not be parsed")
+				log.Error("coeffs e could not be parsed", "err", err)
 				break forLoop
 			}
 			co.E = buf
 			co.ESet = true
-			log.Info().Msg("coeffs e successfully parsed")
+			log.Debug("coeffs e successfully parsed")
 		} else if !co.FSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffs f could not be parsed")
+				log.Error("coeffs f could not be parsed", "err", err)
 				break forLoop
 			}
 			co.F = buf
 			co.FSet = true
-			log.Info().Msg("coeffs f successfully parsed")
+			log.Debug("coeffs f successfully parsed")
 			break forLoop
 		}
 	}

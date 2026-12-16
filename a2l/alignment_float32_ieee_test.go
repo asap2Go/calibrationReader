@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseAlignmentFloat32Ieee
@@ -14,7 +13,7 @@ import (
 
 func TestParseAlignmentFloat32Ieee_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid alignmentFloat32Ieee
 	tokenList = []string{emptyToken, "4"}
 	tok := newTokenGenerator()
@@ -26,7 +25,7 @@ func TestParseAlignmentFloat32Ieee_Valid(t *testing.T) {
 
 func TestParseAlignmentFloat32Ieee_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty alignmentFloat32Ieee
 	tokenList = []string{emptyToken, emptyToken}
 	tok := newTokenGenerator()
@@ -38,7 +37,7 @@ func TestParseAlignmentFloat32Ieee_Empty(t *testing.T) {
 
 func TestParseAlignmentFloat32Ieee_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid alignmentFloat32Ieee
 	tokenList = []string{emptyToken, beginA2mlToken}
 	tok := newTokenGenerator()
@@ -50,7 +49,7 @@ func TestParseAlignmentFloat32Ieee_UnexpectedKeyword(t *testing.T) {
 
 func TestParseAlignmentFloat32Ieee_Invalid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid alignmentFloat32Ieee
 	tokenList = []string{emptyToken, "9999999999999"}
 	tok := newTokenGenerator()

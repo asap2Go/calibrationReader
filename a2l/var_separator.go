@@ -16,14 +16,14 @@ func parseVarSeparator(tok *tokenGenerator) (varSeparator, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("varSeparator could not be parsed")
+		log.Error("varSeparator could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("varSeparator could not be parsed")
+		log.Error("varSeparator could not be parsed", "err", err)
 	} else if !vs.separatorSet {
 		vs.separator = tok.current()
 		vs.separatorSet = true
-		log.Info().Msg("varSeparator separator successfully parsed")
+		log.Debug("varSeparator separator successfully parsed")
 	}
 	return vs, err
 }

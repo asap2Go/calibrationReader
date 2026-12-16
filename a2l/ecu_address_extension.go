@@ -27,19 +27,19 @@ func parseECUAddressExtension(tok *tokenGenerator) (ecuAddressExtension, error) 
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("ecuAddressExtension could not be parsed")
+		log.Error("ecuAddressExtension could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("ecuAddressExtension could not be parsed")
+		log.Error("ecuAddressExtension could not be parsed", "err", err)
 	} else if !eae.extensionSet {
 		var buf int64
 		buf, err = strconv.ParseInt(tok.current(), 10, 16)
 		if err != nil {
-			log.Err(err).Msg("ecuAddressExtension extension could not be parsed")
+			log.Error("ecuAddressExtension extension could not be parsed", "err", err)
 		}
 		eae.extension = int16(buf)
 		eae.extensionSet = true
-		log.Info().Msg("ecuAddressExtension extension successfully parsed")
+		log.Debug("ecuAddressExtension extension successfully parsed")
 	}
 	return eae, err
 }

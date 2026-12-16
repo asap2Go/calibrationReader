@@ -12,7 +12,7 @@ func parseConsistentExchangeKeyword(tok *tokenGenerator) (consistentExchangeKeyw
 	if !ce.valueSet {
 		ce.value = true
 		ce.valueSet = true
-		log.Info().Msg("consistentExchange value successfully parsed")
+		log.Debug("consistentExchange value successfully parsed")
 	}
 	return ce, err
 }

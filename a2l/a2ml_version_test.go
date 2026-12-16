@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //write a unit test for parseA2MLVersion that checks the following:
@@ -14,7 +13,7 @@ import (
 
 func TestParseA2MLVersion_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid a2ml version
 	tokenList = []string{"1", "0"}
 	tok := newTokenGenerator()
@@ -26,7 +25,7 @@ func TestParseA2MLVersion_Valid(t *testing.T) {
 
 func TestParseA2MLVersion_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty a2ml version
 	tokenList = []string{emptyToken}
 	tok := newTokenGenerator()
@@ -38,7 +37,7 @@ func TestParseA2MLVersion_Empty(t *testing.T) {
 
 func TestParseA2MLVersion_InvalidVersionNumber_1(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid a2ml version
 	tokenList = []string{emptyToken, "1", "A"}
 	tok := newTokenGenerator()
@@ -50,7 +49,7 @@ func TestParseA2MLVersion_InvalidVersionNumber_1(t *testing.T) {
 
 func TestParseA2MLVersion_InvalidVersionNumber_2(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid a2ml version
 	tokenList = []string{emptyToken, "Oh Boy", "0"}
 	tok := newTokenGenerator()
@@ -62,7 +61,7 @@ func TestParseA2MLVersion_InvalidVersionNumber_2(t *testing.T) {
 
 func TestParseA2MLVersion_UnexpectedToken(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// unexpected token
 	tokenList = []string{emptyToken, "1", beginAnnotationTextToken}
 	tok := newTokenGenerator()

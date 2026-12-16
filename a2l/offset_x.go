@@ -28,30 +28,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("offsetx could not be parsed")
+			log.Error("offsetx could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("offsetX could not be parsed")
+			log.Error("offsetX could not be parsed", "err", err)
 			break forLoop
 		} else if !ox.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("offsetx position could not be parsed")
+				log.Error("offsetx position could not be parsed", "err", err)
 				break forLoop
 			}
 			ox.Position = uint16(buf)
 			ox.PositionSet = true
-			log.Info().Msg("offsetx position successfully parsed")
+			log.Debug("offsetx position successfully parsed")
 		} else if !ox.DatatypeSet {
 			ox.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("offsetx datatype could not be parsed")
+				log.Error("offsetx datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			ox.DatatypeSet = true
-			log.Info().Msg("offsetx datatype successfully parsed")
+			log.Debug("offsetx datatype successfully parsed")
 			break forLoop
 		}
 	}

@@ -26,14 +26,14 @@ func parseAxisPtsRef(tok *tokenGenerator) (axisPtsRef, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("axisPtsRef could not be parsed")
+		log.Error("axisPtsRef could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("axisPtsRef could not be parsed")
+		log.Error("axisPtsRef could not be parsed", "err", err)
 	} else if !apr.axisPointsSet {
 		apr.axisPoints = tok.current()
 		apr.axisPointsSet = true
-		log.Info().Msg("axisPtsRef axisPoints successfully parsed")
+		log.Debug("axisPtsRef axisPoints successfully parsed")
 	}
 	return apr, err
 }

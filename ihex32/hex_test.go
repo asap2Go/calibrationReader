@@ -3,17 +3,17 @@ package ihex32
 import (
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
-	"strings"
+	"sync"
 	"testing"
 	"time"
-
-	"github.com/rs/zerolog"
 )
 
 func TestParseFromFile(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.InfoLevel)
+	testLogLevel.Set(slog.LevelDebug)
 	hexPath := "../testing/ASAP2_Demo_V171.hex"
 	h, err := ParseFromFile(hexPath)
 	if err == nil {
@@ -28,40 +28,44 @@ func TestParseFromFile(t *testing.T) {
 
 func BenchmarkParseFromFile(b *testing.B) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.WarnLevel)
+	testLogLevel.Set(slog.LevelWarn)
 	//b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		startTime := time.Now()
 		hexPath := "../testing/ASAP2_Demo_V171.hex"
 		h, err := ParseFromFile(hexPath)
 		if err != nil {
-			log.Err(err).Msg("failed parsing with error:")
-			log.Info().Msg("length of data in hex file: " + fmt.Sprint(h.Size()))
+			log.Error("failed parsing with error:", "err", err)
+			log.Debug("length of data in hex file: " + fmt.Sprint(h.Size()))
 		}
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
-		log.Warn().Msg("time for parsing ihex32 bench file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
+		log.Warn("time for parsing ihex32 bench file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
 	}
 }
 
-//configureLogger adds a file logger, resets previous log file and does some formatting
+// testLogLevel is the level from which configureLogger lets the package
+// log. The tests set it; what the parsers report about every keyword is at
+// debug level.
+var testLogLevel = new(slog.LevelVar)
+
+var testLog struct {
+	once sync.Once
+	err  error
+}
+
+// configureLogger lets the package log to the file ihex32_test.log and to stdout,
+// with the time and the place in the source. The file is created anew by
+// the first call of a test run.
 func configureLogger() error {
-	var err error
-	var file *os.File
-	file, err = os.Create("ihex32_test.log")
-	if err != nil {
-		log.Error().Err(err).Msg("could not create calibration reader log-file")
-		return err
-	}
-	fileWriter := zerolog.ConsoleWriter{Out: file, NoColor: true, TimeFormat: time.StampMicro}
-	consoleWriter := zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.StampMicro}
-	consoleWriter.FormatLevel = func(i interface{}) string {
-		return strings.ToUpper(fmt.Sprintf("| %s |", i))
-	}
-	fileWriter.FormatLevel = func(i interface{}) string {
-		return strings.ToUpper(fmt.Sprintf("| %s |", i))
-	}
-	zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMicro
-	log = zerolog.New(zerolog.MultiLevelWriter(fileWriter, consoleWriter)).With().Timestamp().Caller().Logger()
-	return nil
+	testLog.once.Do(func() {
+		file, err := os.Create("ihex32_test.log")
+		if err != nil {
+			testLog.err = err
+			return
+		}
+		options := &slog.HandlerOptions{Level: testLogLevel, AddSource: true}
+		log = slog.New(slog.NewTextHandler(io.MultiWriter(file, os.Stdout), options))
+	})
+	return testLog.err
 }

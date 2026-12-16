@@ -72,12 +72,12 @@ func (a *A2L) toHashMap() (map[string]interface{}, error) {
 	var m map[string]interface{}
 	bytes, err := json.Marshal(a)
 	if err != nil {
-		log.Err(err).Msg("could not serialize a2l struct into json")
+		log.Error("could not serialize a2l struct into json", "err", err)
 		return m, err
 	}
 	err = json.Unmarshal(bytes, &m)
 	if err != nil {
-		log.Err(err).Msg("could not deserialize json into hashmap")
+		log.Error("could not deserialize json into hashmap", "err", err)
 		return m, err
 	}
 	return m, err
@@ -99,13 +99,13 @@ func ParseFromFile(filepath string) (A2L, error) {
 	//read a2l file from a text file
 	text, err = readFileToString(filepath)
 	if err != nil {
-		log.Err(err).Msg("a2l file could not be read:")
+		log.Error("a2l file could not be read:", "err", err)
 		return a, err
 	}
 	//divide a2l file into individual tokens
 	tg, err = buildTokenGenerator(text, true)
 	if err != nil {
-		log.Err(err).Msg("could not create tokens from a2l file:")
+		log.Error("could not create tokens from a2l file:", "err", err)
 		return a, err
 	}
 	//then parse the tokens created by the tokenizer
@@ -114,14 +114,14 @@ func ParseFromFile(filepath string) (A2L, error) {
 	//several MB of token headers alive for the lifetime of the program
 	releaseTokens()
 	if err != nil {
-		log.Err(err).Msg("failed parsing with error:")
+		log.Error("failed parsing with error:", "err", err)
 		return a, err
 	}
 
-	log.Info().Str("project name", a.Project.Name).Msg("finished parsing:")
+	log.Debug("finished parsing:", "project name", a.Project.Name)
 	endTime := time.Now()
 	elapsed := endTime.Sub(startTime)
-	log.Info().Msg("time for parsing file: " + fmt.Sprint(elapsed.Milliseconds()))
+	log.Debug("time for parsing file: " + fmt.Sprint(elapsed.Milliseconds()))
 	return a, nil
 }
 
@@ -136,32 +136,32 @@ forLoop:
 		case asap2VersionToken:
 			a2l.Asap2Version, err = parseASAP2Version(tok)
 			if err != nil {
-				log.Err(err).Msg("a2l asap2Version could not be parsed")
+				log.Error("a2l asap2Version could not be parsed", "err", err)
 				break forLoop
 			} else {
-				log.Info().Msg("a2l asap2Version successfully parsed")
+				log.Debug("a2l asap2Version successfully parsed")
 			}
 		case a2mlVersionToken:
 			a2l.A2mlVersion, err = parseA2MLVersion(tok)
 			if err != nil {
-				log.Err(err).Msg("a2l a2mlVersion could not be parsed")
+				log.Error("a2l a2mlVersion could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("a2l a2mlVersion successfully parsed")
+			log.Debug("a2l a2mlVersion successfully parsed")
 		case beginProjectToken:
 			a2l.Project, err = parseProject(tok)
 			if err != nil {
-				log.Err(err).Msg("a2l project could not be parsed")
+				log.Error("a2l project could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("a2l project successfully parsed")
+			log.Debug("a2l project successfully parsed")
 		default:
 			if tok.current() == emptyToken {
-				log.Info().Msg("a2l parsed")
+				log.Debug("a2l parsed")
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("a2l could not be parsed")
+				log.Error("a2l could not be parsed", "err", err)
 				break forLoop
 			}
 		}
@@ -169,7 +169,7 @@ forLoop:
 	}
 	if err == nil && !a2l.Project.nameSet {
 		err = errors.New("no PROJECT in the file")
-		log.Err(err).Msg("a2l could not be parsed")
+		log.Error("a2l could not be parsed", "err", err)
 	}
 	return a2l, err
 }

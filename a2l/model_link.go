@@ -30,14 +30,14 @@ func parseModelLink(tok *tokenGenerator) (modelLink, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("modelLink could not be parsed")
+		log.Error("modelLink could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("modelLink could not be parsed")
+		log.Error("modelLink could not be parsed", "err", err)
 	} else if !ml.modelNameSet {
 		ml.modelName = tok.current()
 		ml.modelNameSet = true
-		log.Info().Msg("modelLink symbolName successfully parsed")
+		log.Debug("modelLink symbolName successfully parsed")
 	}
 	return ml, err
 }

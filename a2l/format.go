@@ -16,14 +16,14 @@ func parseFormat(tok *tokenGenerator) (format, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("format could not be parsed")
+		log.Error("format could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("format could not be parsed")
+		log.Error("format could not be parsed", "err", err)
 	} else if !f.formatStringSet {
 		f.formatString = tok.current()
 		f.formatStringSet = true
-		log.Info().Msg("format formatString successfully parsed")
+		log.Debug("format formatString successfully parsed")
 	}
 	return f, err
 }

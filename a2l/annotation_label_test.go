@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseAnnotationLabel
@@ -13,7 +12,7 @@ import (
 
 func TestParseAnnotationLabel_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid annotationLabel
 	tokenList = []string{emptyToken, "TEST"}
 	tok := newTokenGenerator()
@@ -25,7 +24,7 @@ func TestParseAnnotationLabel_Valid(t *testing.T) {
 
 func TestParseAnnotationLabel_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty annotationLabel
 	tokenList = []string{emptyToken, emptyToken}
 	tok := newTokenGenerator()
@@ -37,7 +36,7 @@ func TestParseAnnotationLabel_Empty(t *testing.T) {
 
 func TestParseAnnotationLabel_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid annotationLabel
 	tokenList = []string{emptyToken, beginA2mlToken}
 	tok := newTokenGenerator()

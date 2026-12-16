@@ -36,32 +36,32 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("a2mlVersion could not be parsed")
+			log.Error("a2mlVersion could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("a2mlVersion could not be parsed")
+			log.Error("a2mlVersion could not be parsed", "err", err)
 			break forLoop
 		} else if !av.versionNoSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("a2mlVersion versionNo could not be parsed")
+				log.Error("a2mlVersion versionNo could not be parsed", "err", err)
 				break forLoop
 			}
 			av.VersionNo = uint16(buf)
 			av.versionNoSet = true
-			log.Info().Msg("a2mlVersion versionNo successfully parsed")
+			log.Debug("a2mlVersion versionNo successfully parsed")
 		} else if !av.upgradeNoSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("a2mlVersion upgradeNo could not be parsed")
+				log.Error("a2mlVersion upgradeNo could not be parsed", "err", err)
 				break forLoop
 			}
 			av.UpgradeNo = uint16(buf)
 			av.upgradeNoSet = true
-			log.Info().Msg("a2mlVersion upgradeNo successfully parsed")
+			log.Debug("a2mlVersion upgradeNo successfully parsed")
 			break forLoop
 		}
 	}

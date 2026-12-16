@@ -16,14 +16,14 @@ func parseVarMeasurement(tok *tokenGenerator) (varMeasurement, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("varMeasurement could not be parsed")
+		log.Error("varMeasurement could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("varMeasurement could not be parsed")
+		log.Error("varMeasurement could not be parsed", "err", err)
 	} else if !vm.nameSet {
 		vm.name = tok.current()
 		vm.nameSet = true
-		log.Info().Msg("varMeasurement name successfully parsed")
+		log.Debug("varMeasurement name successfully parsed")
 	}
 	return vm, err
 }

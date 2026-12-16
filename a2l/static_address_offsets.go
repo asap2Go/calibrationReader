@@ -12,7 +12,7 @@ func parseStaticAddressOffsets(tok *tokenGenerator) (staticAddressOffsetsKeyword
 	if !sao.valueSet {
 		sao.value = true
 		sao.valueSet = true
-		log.Info().Msg("StaticAddressOffsets value successfully parsed")
+		log.Debug("StaticAddressOffsets value successfully parsed")
 	}
 	return sao, err
 }

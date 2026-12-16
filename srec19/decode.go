@@ -123,7 +123,7 @@ func (d *decoder) line(l string) error {
 // skip leaves a line out and notes why.
 func (d *decoder) skip(l string, reason string) error {
 	d.notes.Skip(reason)
-	log.Warn().Str("line", l).Msg("skipping line of the S19 file: " + reason)
+	log.Warn("skipping line of the S19 file: "+reason, "line", l)
 	return nil
 }
 

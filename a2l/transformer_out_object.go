@@ -18,15 +18,15 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("transformerOutObject could not be parsed")
+			log.Error("transformerOutObject could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endTransformerOutObjectsToken {
 			tio.identifierSet = true
-			log.Info().Msg("transformerOutObject identifier successfully parsed")
+			log.Debug("transformerOutObject identifier successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("transformerOutObject could not be parsed")
+			log.Error("transformerOutObject could not be parsed", "err", err)
 			break forLoop
 		} else if !tio.identifierSet {
 			tio.identifier = append(tio.identifier, tok.current())

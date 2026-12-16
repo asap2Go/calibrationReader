@@ -20,20 +20,20 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("systemConstant: " + sc.Name + " could not be parsed")
+			log.Error("systemConstant could not be parsed", "name", sc.Name, "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("systemConstant could not be parsed")
+			log.Error("systemConstant could not be parsed", "err", err)
 			break forLoop
 		} else if !sc.NameSet {
 			sc.Name = tok.current()
 			sc.NameSet = true
-			log.Info().Msg("systemConstant name successfully parsed")
+			log.Debug("systemConstant name successfully parsed")
 		} else if !sc.ValueSet {
 			sc.Value = tok.current()
 			sc.ValueSet = true
-			log.Info().Msg("systemConstant value successfully parsed")
+			log.Debug("systemConstant value successfully parsed")
 			break forLoop
 		}
 	}

@@ -16,14 +16,14 @@ func parseSupplier(tok *tokenGenerator) (supplier, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("supplier could not be parsed")
+		log.Error("supplier could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("supplier could not be parsed")
+		log.Error("supplier could not be parsed", "err", err)
 	} else if !s.manufacturerSet {
 		s.manufacturer = tok.current()
 		s.manufacturerSet = true
-		log.Info().Msg("supplier manufacturer successfully parsed")
+		log.Debug("supplier manufacturer successfully parsed")
 	}
 	return s, err
 }

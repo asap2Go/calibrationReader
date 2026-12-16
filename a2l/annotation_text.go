@@ -20,14 +20,14 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("annotationText could not be parsed")
+			log.Error("annotationText could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endAnnotationTextToken {
 			at.annotationTextSet = true
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("annotationText could not be parsed")
+			log.Error("annotationText could not be parsed", "err", err)
 			break forLoop
 		} else if !at.annotationTextSet {
 			at.annotationText = at.annotationText + spaceToken + tok.current()

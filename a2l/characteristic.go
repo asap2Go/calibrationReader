@@ -71,287 +71,287 @@ forLoop:
 			var buf annotation
 			buf, err = parseAnnotation(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic annotation could not be parsed")
+				log.Error("characteristic annotation could not be parsed", "err", err)
 				break forLoop
 			}
 			c.annotation = append(c.annotation, buf)
-			log.Info().Msg("characteristic annotation successfully parsed")
+			log.Debug("characteristic annotation successfully parsed")
 		case beginAxisDescrToken:
 			var buf axisDescr
 			buf, err = parseAxisDescr(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic axisDescr could not be parsed")
+				log.Error("characteristic axisDescr could not be parsed", "err", err)
 				break forLoop
 			}
 			c.axisDescr = append(c.axisDescr, buf)
-			log.Info().Msg("characteristic axisDescr successfully parsed")
+			log.Debug("characteristic axisDescr successfully parsed")
 		case bitMaskToken:
 			c.bitMask, err = parseBitMask(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic bitMask could not be parsed")
+				log.Error("characteristic bitMask could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic bitMask successfully parsed")
+			log.Debug("characteristic bitMask successfully parsed")
 		case byteOrderToken:
 			c.byteOrder, err = parseByteOrder(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic byteOrder could not be parsed")
+				log.Error("characteristic byteOrder could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic byteOrder successfully parsed")
+			log.Debug("characteristic byteOrder successfully parsed")
 		case calibrationAccessToken:
 			c.calibrationAccess, err = parseCalibrationAccessEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic calibrationAccess could not be parsed")
+				log.Error("characteristic calibrationAccess could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic calibrationAccess successfully parsed")
+			log.Debug("characteristic calibrationAccess successfully parsed")
 		case comparisonQuantityToken:
 			c.comparisonQuantity, err = parseComparisonQuantity(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic comparisonQuantity could not be parsed")
+				log.Error("characteristic comparisonQuantity could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic comparisonQuantity successfully parsed")
+			log.Debug("characteristic comparisonQuantity successfully parsed")
 		case beginDependentCharacteristicToken:
 			var buf DependentCharacteristic
 			buf, err = parseDependentCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic dependentCharacteristic could not be parsed")
+				log.Error("characteristic dependentCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
 			c.dependentCharacteristic = append(c.dependentCharacteristic, buf)
-			log.Info().Msg("characteristic dependentCharacteristic successfully parsed")
+			log.Debug("characteristic dependentCharacteristic successfully parsed")
 		case discreteToken:
 			c.discrete, err = parseDiscrete(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic discrete could not be parsed")
+				log.Error("characteristic discrete could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic discrete successfully parsed")
+			log.Debug("characteristic discrete successfully parsed")
 		case displayIdentifierToken:
 			c.displayIdentifier, err = parseDisplayIdentifier(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic displayIdentifier could not be parsed")
+				log.Error("characteristic displayIdentifier could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic displayIdentifier successfully parsed")
+			log.Debug("characteristic displayIdentifier successfully parsed")
 		case encodingToken:
 			tok.next()
 			c.encoding, err = parseEncodingEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic encoding could not be parsed")
+				log.Error("characteristic encoding could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic encoding successfully parsed")
+			log.Debug("characteristic encoding successfully parsed")
 		case ecuAddressExtensionToken:
 			c.ecuAddressExtension, err = parseECUAddressExtension(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic ecuAddressExtension could not be parsed")
+				log.Error("characteristic ecuAddressExtension could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic ecuAddressExtension successfully parsed")
+			log.Debug("characteristic ecuAddressExtension successfully parsed")
 		case extendedLimitsToken:
 			c.extendedLimits, err = parseExtendedLimits(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic bufExtendedLimits could not be parsed")
+				log.Error("characteristic bufExtendedLimits could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic extendedLimits successfully parsed")
+			log.Debug("characteristic extendedLimits successfully parsed")
 		case formatToken:
 			c.format, err = parseFormat(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic format could not be parsed")
+				log.Error("characteristic format could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic format successfully parsed")
+			log.Debug("characteristic format successfully parsed")
 		case beginFunctionListToken:
 			var buf FunctionList
 			buf, err = parseFunctionList(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic functionList could not be parsed")
+				log.Error("characteristic functionList could not be parsed", "err", err)
 				break forLoop
 			}
 			c.functionList = append(c.functionList, buf)
-			log.Info().Msg("characteristic functionList successfully parsed")
+			log.Debug("characteristic functionList successfully parsed")
 		case guardRailsToken:
 			c.guardRails, err = parseGuardRails(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic guardRails could not be parsed")
+				log.Error("characteristic guardRails could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic guardRails successfully parsed")
+			log.Debug("characteristic guardRails successfully parsed")
 		case beginIfDataToken:
 			var buf IfData
 			buf, err = parseIfData(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic ifData could not be parsed")
+				log.Error("characteristic ifData could not be parsed", "err", err)
 				break forLoop
 			}
 			c.ifData = append(c.ifData, buf)
-			log.Info().Msg("characteristic ifData successfully parsed")
+			log.Debug("characteristic ifData successfully parsed")
 		case beginMapListToken:
 			var buf MapList
 			buf, err = parseMapList(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic mapList could not be parsed")
+				log.Error("characteristic mapList could not be parsed", "err", err)
 				break forLoop
 			}
 			c.mapList = append(c.mapList, buf)
-			log.Info().Msg("characteristic mapList successfully parsed")
+			log.Debug("characteristic mapList successfully parsed")
 		case matrixDimToken:
 			c.MatrixDim, err = parseMatrixDim(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic matrixDim could not be parsed")
+				log.Error("characteristic matrixDim could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic matrixDim successfully parsed")
+			log.Debug("characteristic matrixDim successfully parsed")
 		case maxRefreshToken:
 			c.maxRefresh, err = parseMaxRefresh(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic maxRefresh could not be parsed")
+				log.Error("characteristic maxRefresh could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic maxRefresh successfully parsed")
+			log.Debug("characteristic maxRefresh successfully parsed")
 		case modelLinkToken:
 			c.modelLink, err = parseModelLink(tok)
 			if err != nil {
-				log.Err(err).Msg("measurement modelLink could not be parsed")
+				log.Error("measurement modelLink could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("measurement modelLink successfully parsed")
+			log.Debug("measurement modelLink successfully parsed")
 		case numberToken:
 			c.number, err = parseNumber(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic number could not be parsed")
+				log.Error("characteristic number could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic number successfully parsed")
+			log.Debug("characteristic number successfully parsed")
 		case physUnitToken:
 			c.physUnit, err = parsePhysUnit(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic physUnit could not be parsed")
+				log.Error("characteristic physUnit could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic physUnit successfully parsed")
+			log.Debug("characteristic physUnit successfully parsed")
 		case readOnlyToken:
 			c.readOnly, err = parseReadOnly(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic readOnly could not be parsed")
+				log.Error("characteristic readOnly could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic readOnly successfully parsed")
+			log.Debug("characteristic readOnly successfully parsed")
 		case readWriteToken:
 			c.readWrite, err = parseReadWrite(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic readWrite could not be parsed")
+				log.Error("characteristic readWrite could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic readWrite successfully parsed")
+			log.Debug("characteristic readWrite successfully parsed")
 		case refMemorySegmentToken:
 			c.refMemorySegment, err = parseRefMemorySegment(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic refMemorySegment could not be parsed")
+				log.Error("characteristic refMemorySegment could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic refMemorySegment successfully parsed")
+			log.Debug("characteristic refMemorySegment successfully parsed")
 		case stepSizeToken:
 			c.stepSize, err = parseStepSize(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic stepSize could not be parsed")
+				log.Error("characteristic stepSize could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic stepSize successfully parsed")
+			log.Debug("characteristic stepSize successfully parsed")
 		case symbolLinkToken:
 			c.symbolLink, err = parseSymbolLink(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic symbolLink could not be parsed")
+				log.Error("characteristic symbolLink could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("characteristic symbolLink successfully parsed")
+			log.Debug("characteristic symbolLink successfully parsed")
 		case beginVirtualCharacteristicToken:
 			var buf VirtualCharacteristic
 			buf, err = parseVirtualCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("characteristic virtualCharacteristic could not be parsed")
+				log.Error("characteristic virtualCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
 			c.virtualCharacteristic = append(c.virtualCharacteristic, buf)
-			log.Info().Msg("characteristic virtualCharacteristic successfully parsed")
+			log.Debug("characteristic virtualCharacteristic successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("characteristic could not be parsed")
+				log.Error("characteristic could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endCharacteristicToken {
 				if !c.upperLimitSet {
 					err = missing(endCharacteristicToken, c.Name, required{"Name", c.nameSet}, required{"LongIdentifier", c.longIdentifierSet}, required{"Type", c.TypeSet}, required{"Address", c.addressSet}, required{"Deposit", c.DepositSet}, required{"MaxDiff", c.maxDiffSet}, required{"Conversion", c.conversionSet}, required{"LowerLimit", c.lowerLimitSet}, required{"UpperLimit", c.upperLimitSet})
-					log.Err(err).Msg("characteristic could not be parsed")
+					log.Error("characteristic could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("characteristic could not be parsed")
+				log.Error("characteristic could not be parsed", "err", err)
 				break forLoop
 			} else if !c.nameSet {
 				c.Name = tok.current()
 				c.nameSet = true
-				log.Info().Msg("characteristic name successfully parsed")
+				log.Debug("characteristic name successfully parsed")
 			} else if !c.longIdentifierSet {
 				c.LongIdentifier = tok.current()
 				c.longIdentifierSet = true
-				log.Info().Msg("characteristic longIdentifier successfully parsed")
+				log.Debug("characteristic longIdentifier successfully parsed")
 			} else if !c.TypeSet {
 				c.Type, err = parseTypeEnum(tok)
 				if err != nil {
-					log.Err(err).Msg("characteristic type could not be parsed")
+					log.Error("characteristic type could not be parsed", "err", err)
 					break forLoop
 				}
 				c.TypeSet = true
-				log.Info().Msg("characteristic type successfully parsed")
+				log.Debug("characteristic type successfully parsed")
 			} else if !c.addressSet {
 				c.Address = tok.current()
 				c.addressSet = true
-				log.Info().Msg("characteristic Address successfully parsed")
+				log.Debug("characteristic Address successfully parsed")
 			} else if !c.DepositSet {
 				c.Deposit = tok.current()
 				c.DepositSet = true
-				log.Info().Msg("characteristic deposit successfully parsed")
+				log.Debug("characteristic deposit successfully parsed")
 			} else if !c.maxDiffSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("characteristic maxDiff could not be parsed")
+					log.Error("characteristic maxDiff could not be parsed", "err", err)
 					break forLoop
 				}
 				c.maxDiff = buf
 				c.maxDiffSet = true
-				log.Info().Msg("characteristic maxDiff successfully parsed")
+				log.Debug("characteristic maxDiff successfully parsed")
 			} else if !c.conversionSet {
 				c.conversion = tok.current()
 				c.conversionSet = true
-				log.Info().Msg("characteristic conversion successfully parsed")
+				log.Debug("characteristic conversion successfully parsed")
 			} else if !c.lowerLimitSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("characteristic lowerLimit could not be parsed")
+					log.Error("characteristic lowerLimit could not be parsed", "err", err)
 					break forLoop
 				}
 				c.lowerLimit = buf
 				c.lowerLimitSet = true
-				log.Info().Msg("characteristic lowerLimit successfully parsed")
+				log.Debug("characteristic lowerLimit successfully parsed")
 			} else if !c.upperLimitSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("characteristic upperLimit could not be parsed")
+					log.Error("characteristic upperLimit could not be parsed", "err", err)
 					break forLoop
 				}
 				c.upperLimit = buf
 				c.upperLimitSet = true
-				log.Info().Msg("characteristic upperLimit successfully parsed")
+				log.Debug("characteristic upperLimit successfully parsed")
 			}
 		}
 	}

@@ -18,15 +18,15 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("refMeasurement could not be parsed")
+			log.Error("refMeasurement could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endRefMeasurementToken {
 			rm.identifierSet = true
-			log.Info().Msg("refMeasurement identifier successfully parsed")
+			log.Debug("refMeasurement identifier successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("refMeasurement could not be parsed")
+			log.Error("refMeasurement could not be parsed", "err", err)
 			break forLoop
 		} else if !rm.identifierSet {
 			rm.identifier = append(rm.identifier, tok.current())

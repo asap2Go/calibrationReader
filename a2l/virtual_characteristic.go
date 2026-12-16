@@ -20,25 +20,25 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("virtualCharacteristic could not be parsed")
+			log.Error("virtualCharacteristic could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endVirtualCharacteristicToken {
 			if !vc.formulaSet {
 				err = missing(endVirtualCharacteristicToken, vc.formula, required{"Formula", vc.formulaSet})
-				log.Err(err).Msg("virtualCharacteristic could not be parsed")
+				log.Error("virtualCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
 			vc.characteristicSet = true
-			log.Info().Msg("virtualCharacteristic characteristic successfully parsed")
+			log.Debug("virtualCharacteristic characteristic successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("virtualCharacteristic could not be parsed")
+			log.Error("virtualCharacteristic could not be parsed", "err", err)
 			break forLoop
 		} else if !vc.formulaSet {
 			vc.formula = tok.current()
 			vc.formulaSet = true
-			log.Info().Msg("virtualCharacteristic formula successfully parsed")
+			log.Debug("virtualCharacteristic formula successfully parsed")
 		} else if !vc.characteristicSet {
 			vc.characteristic = append(vc.characteristic, tok.current())
 		}

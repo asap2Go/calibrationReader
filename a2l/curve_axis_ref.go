@@ -16,14 +16,14 @@ func parseCurveAxisRef(tok *tokenGenerator) (curveAxisRef, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("curveAxisRef could not be parsed")
+		log.Error("curveAxisRef could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("curveAxisRef could not be parsed")
+		log.Error("curveAxisRef could not be parsed", "err", err)
 	} else if !car.curveAxisSet {
 		car.curveAxis = tok.current()
 		car.curveAxisSet = true
-		log.Info().Msg("curveAxisRef curveAxis successfully parsed")
+		log.Debug("curveAxisRef curveAxis successfully parsed")
 	}
 	return car, err
 }

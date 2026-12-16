@@ -25,43 +25,43 @@ forLoop:
 		case varMeasurementToken:
 			vc.varMeasurement, err = parseVarMeasurement(tok)
 			if err != nil {
-				log.Err(err).Msg("varCriterion varMeasurement could not be parsed")
+				log.Error("varCriterion varMeasurement could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("varCriterion varMeasurement successfully parsed")
+			log.Debug("varCriterion varMeasurement successfully parsed")
 		case varSelectionCharacteristicToken:
 			vc.varSelectionCharacteristic, err = parseVarSelectionCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("varCriterion varSelectionCharacteristic could not be parsed")
+				log.Error("varCriterion varSelectionCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("varCriterion varSelectionCharacteristic successfully parsed")
+			log.Debug("varCriterion varSelectionCharacteristic successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("varCriterion could not be parsed")
+				log.Error("varCriterion could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endVarCriterionToken {
 				if !vc.longIdentifierSet {
 					err = missing(endVarCriterionToken, vc.name, required{"Name", vc.nameSet}, required{"LongIdentifier", vc.longIdentifierSet})
-					log.Err(err).Msg("varCriterion could not be parsed")
+					log.Error("varCriterion could not be parsed", "err", err)
 					break forLoop
 				}
 				vc.valueSet = true
-				log.Info().Msg("varCriterion value successfully parsed")
+				log.Debug("varCriterion value successfully parsed")
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("varCriterion could not be parsed")
+				log.Error("varCriterion could not be parsed", "err", err)
 				break forLoop
 			} else if !vc.nameSet {
 				vc.name = tok.current()
 				vc.nameSet = true
-				log.Info().Msg("varCriterion name successfully parsed")
+				log.Debug("varCriterion name successfully parsed")
 			} else if !vc.longIdentifierSet {
 				vc.longIdentifier = tok.current()
 				vc.longIdentifierSet = true
-				log.Info().Msg("varCriterion longIdentifier successfully parsed")
+				log.Debug("varCriterion longIdentifier successfully parsed")
 			} else if !vc.valueSet {
 				vc.value = append(vc.value, tok.current())
 			}

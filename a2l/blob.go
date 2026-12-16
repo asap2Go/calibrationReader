@@ -39,80 +39,80 @@ forLoop:
 			var buf annotation
 			buf, err = parseAnnotation(tok)
 			if err != nil {
-				log.Err(err).Msg("blob annotation could not be parsed")
+				log.Error("blob annotation could not be parsed", "err", err)
 				break forLoop
 			}
 			b.annotation = append(b.annotation, buf)
-			log.Info().Msg("blob annotation successfully parsed")
+			log.Debug("blob annotation successfully parsed")
 		case addressTypeToken:
 			tok.next()
 			b.addressType, err = parseAddrTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("blob addressType could not be parsed")
+				log.Error("blob addressType could not be parsed", "err", err)
 				break forLoop
 			}
 			b.addressTypeSet = true
-			log.Info().Msg("blob addressType successfully parsed")
+			log.Debug("blob addressType successfully parsed")
 		case calibrationAccessToken:
 			b.calibrationAccess, err = parseCalibrationAccessEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("blob calibrationAccess could not be parsed")
+				log.Error("blob calibrationAccess could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("blob calibrationAccess successfully parsed")
+			log.Debug("blob calibrationAccess successfully parsed")
 		case displayIdentifierToken:
 			b.displayIdentifier, err = parseDisplayIdentifier(tok)
 			if err != nil {
-				log.Err(err).Msg("blob displayIdentifier could not be parsed")
+				log.Error("blob displayIdentifier could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("blob displayIdentifier successfully parsed")
+			log.Debug("blob displayIdentifier successfully parsed")
 		case ecuAddressExtensionToken:
 			b.ecuAddressExtension, err = parseECUAddressExtension(tok)
 			if err != nil {
-				log.Err(err).Msg("blob ecuAddressExtension could not be parsed")
+				log.Error("blob ecuAddressExtension could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("blob ecuAddressExtension successfully parsed")
+			log.Debug("blob ecuAddressExtension successfully parsed")
 		case beginIfDataToken:
 			var buf IfData
 			buf, err = parseIfData(tok)
 			if err != nil {
-				log.Err(err).Msg("blob IfData could not be parsed")
+				log.Error("blob IfData could not be parsed", "err", err)
 				break forLoop
 			}
 			b.IfData = append(b.IfData, buf)
-			log.Info().Msg("blob IfData successfully parsed")
+			log.Debug("blob IfData successfully parsed")
 		case maxRefreshToken:
 			b.maxRefresh, err = parseMaxRefresh(tok)
 			if err != nil {
-				log.Err(err).Msg("blob maxRefresh could not be parsed")
+				log.Error("blob maxRefresh could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("blob maxRefresh successfully parsed")
+			log.Debug("blob maxRefresh successfully parsed")
 		case modelLinkToken:
 			b.modelLink, err = parseModelLink(tok)
 			if err != nil {
-				log.Err(err).Msg("blob modelLink could not be parsed")
+				log.Error("blob modelLink could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("blob modelLink successfully parsed")
+			log.Debug("blob modelLink successfully parsed")
 		case symbolLinkToken:
 			b.symbolLink, err = parseSymbolLink(tok)
 			if err != nil {
-				log.Err(err).Msg("blob symbolLink could not be parsed")
+				log.Error("blob symbolLink could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("blob symbolLink successfully parsed")
+			log.Debug("blob symbolLink successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("blob could not be parsed")
+				log.Error("blob could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endBlobToken {
 				if !b.sizeSet {
 					err = missing(endBlobToken, b.name, required{"Name", b.nameSet}, required{"LongIdentifier", b.longIdentifierSet}, required{"Address", b.addressSet}, required{"Size", b.sizeSet})
-					log.Err(err).Msg("blob could not be parsed")
+					log.Error("blob could not be parsed", "err", err)
 					break forLoop
 				}
 				if !b.addressTypeSet {
@@ -121,7 +121,7 @@ forLoop:
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("blob could not be parsed")
+				log.Error("blob could not be parsed", "err", err)
 				break forLoop
 			} else if !b.nameSet {
 				b.name = tok.current()
@@ -136,12 +136,12 @@ forLoop:
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 32)
 				if err != nil {
-					log.Err(err).Msg("blob size could not be parsed")
+					log.Error("blob size could not be parsed", "err", err)
 					break forLoop
 				}
 				b.size = uint32(buf)
 				b.sizeSet = true
-				log.Info().Msg("blob size successfully parsed")
+				log.Debug("blob size successfully parsed")
 			}
 		}
 	}

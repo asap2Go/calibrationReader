@@ -34,64 +34,64 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("matrixDim could not be parsed")
+			log.Error("matrixDim could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			//see above comment
-			log.Info().Str("current token", tok.current()).Msg("matrixDim detected keyword:")
+			log.Debug("matrixDim detected keyword:", "current token", tok.current())
 			tok.previous()
-			log.Info().Str("previous token", tok.current()).Msg("matrixDim rolled back to:")
+			log.Debug("matrixDim rolled back to:", "previous token", tok.current())
 			break forLoop
 		} else if !md.DimXSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("matrixDim xDim could not be parsed")
+				log.Error("matrixDim xDim could not be parsed", "err", err)
 				break forLoop
 			}
 			md.DimX = uint16(buf)
 			md.DimXSet = true
-			log.Info().Msg("matrixDim xDim successfully parsed")
+			log.Debug("matrixDim xDim successfully parsed")
 		} else if !md.DimYSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("matrixDim yDim could not be parsed")
+				log.Error("matrixDim yDim could not be parsed", "err", err)
 				break forLoop
 			}
 			md.DimY = uint16(buf)
 			md.DimYSet = true
-			log.Info().Msg("matrixDim yDim successfully parsed")
+			log.Debug("matrixDim yDim successfully parsed")
 		} else if !md.DimZSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("matrixDim zDim could not be parsed")
+				log.Error("matrixDim zDim could not be parsed", "err", err)
 				break forLoop
 			}
 			md.DimZ = uint16(buf)
 			md.DimZSet = true
-			log.Info().Msg("matrixDim zDim successfully parsed")
+			log.Debug("matrixDim zDim successfully parsed")
 		} else if !md.Dim4Set {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("matrixDim 4Dim could not be parsed")
+				log.Error("matrixDim 4Dim could not be parsed", "err", err)
 				break forLoop
 			}
 			md.Dim4 = uint16(buf)
 			md.Dim4Set = true
-			log.Info().Msg("matrixDim 4Dim successfully parsed")
+			log.Debug("matrixDim 4Dim successfully parsed")
 		} else if !md.Dim5Set {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("matrixDim 5Dim could not be parsed")
+				log.Error("matrixDim 5Dim could not be parsed", "err", err)
 				break forLoop
 			}
 			md.Dim5 = uint16(buf)
 			md.Dim5Set = true
-			log.Info().Msg("matrixDim 5Dim successfully parsed")
+			log.Debug("matrixDim 5Dim successfully parsed")
 			break forLoop
 		}
 	}

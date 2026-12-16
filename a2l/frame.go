@@ -30,7 +30,7 @@ forLoop:
 			if err != nil {
 				break forLoop
 			}
-			log.Info().Msg("frame frameMeasurement successfully parsed")
+			log.Debug("frame frameMeasurement successfully parsed")
 		case beginIfDataToken:
 			var buf IfData
 			buf, err = parseIfData(tok)
@@ -38,20 +38,20 @@ forLoop:
 				break forLoop
 			}
 			f.ifData = append(f.ifData, buf)
-			log.Info().Msg("frame ifData successfully parsed")
+			log.Debug("frame ifData successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				break forLoop
 			} else if tok.current() == endFrameToken {
 				if !f.rateSet {
 					err = missing(endFrameToken, f.name, required{"Name", f.nameSet}, required{"LongIdentifier", f.longIdentifierSet}, required{"ScalingUnit", f.scalingUnitSet}, required{"Rate", f.rateSet})
-					log.Err(err).Msg("frame could not be parsed")
+					log.Error("frame could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("frame could not be parsed")
+				log.Error("frame could not be parsed", "err", err)
 				break forLoop
 			} else if !f.nameSet {
 				f.name = tok.current()
@@ -63,7 +63,7 @@ forLoop:
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 16)
 				if err != nil {
-					log.Err(err).Msg("attribute scalingUnit could not be parsed")
+					log.Error("attribute scalingUnit could not be parsed", "err", err)
 					break forLoop
 				}
 				f.scalingUnit = uint16(buf)
@@ -72,7 +72,7 @@ forLoop:
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 32)
 				if err != nil {
-					log.Err(err).Msg("attribute rate could not be parsed")
+					log.Error("attribute rate could not be parsed", "err", err)
 					break forLoop
 				}
 				f.rate = uint32(buf)

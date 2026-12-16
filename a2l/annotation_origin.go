@@ -17,14 +17,14 @@ func parseAnnotationOrigin(tok *tokenGenerator) (annotationOrigin, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("annotationOrigin could not be parsed")
+		log.Error("annotationOrigin could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("annotationOrigin could not be parsed")
+		log.Error("annotationOrigin could not be parsed", "err", err)
 	} else if !ao.originSet {
 		ao.origin = tok.current()
 		ao.originSet = true
-		log.Info().Msg("annotationOrigin origin successfully parsed")
+		log.Debug("annotationOrigin origin successfully parsed")
 	}
 	return ao, err
 }

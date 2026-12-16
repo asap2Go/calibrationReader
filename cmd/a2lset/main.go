@@ -24,7 +24,7 @@ import (
 
 	cr "github.com/asap2Go/calibrationReader"
 	"github.com/asap2Go/calibrationReader/a2l"
-	"github.com/rs/zerolog"
+	"log/slog"
 )
 
 type setFlags []string
@@ -125,7 +125,7 @@ func run() error {
 		return fmt.Errorf("-a2l, -data, -out and at least one -set are required")
 	}
 	if *verbose {
-		cr.SetLogger(zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr}).Level(zerolog.WarnLevel).With().Timestamp().Logger())
+		cr.SetLogger(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
 	}
 	cd, err := cr.ReadCalibration(*a2lPath, *dataPath)
 	if err != nil {

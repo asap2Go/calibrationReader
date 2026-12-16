@@ -18,15 +18,15 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("defCharacteristic could not be parsed")
+			log.Error("defCharacteristic could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endDefCharacteristicToken {
 			dc.identifierSet = true
-			log.Info().Msg("defCharacteristic identifier successfully parsed")
+			log.Debug("defCharacteristic identifier successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("defCharacteristic could not be parsed")
+			log.Error("defCharacteristic could not be parsed", "err", err)
 			break forLoop
 		} else if !dc.identifierSet {
 			dc.identifier = append(dc.identifier, tok.current())

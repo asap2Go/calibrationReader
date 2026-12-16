@@ -26,44 +26,44 @@ forLoop:
 			tok.next()
 			tdb.addressType, err = parseAddrTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("typeDefBlob addressType could not be parsed")
+				log.Error("typeDefBlob addressType could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("typeDefBlob addressType successfully parsed")
+			log.Debug("typeDefBlob addressType successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("typeDefBlob could not be parsed")
+				log.Error("typeDefBlob could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endTypeDefBlobToken {
 				if !tdb.sizeSet {
 					err = missing(endTypeDefBlobToken, tdb.name, required{"Name", tdb.nameSet}, required{"LongIdentifier", tdb.longIdentifierSet}, required{"Size", tdb.sizeSet})
-					log.Err(err).Msg("typeDefBlob could not be parsed")
+					log.Error("typeDefBlob could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("typeDefBlob could not be parsed")
+				log.Error("typeDefBlob could not be parsed", "err", err)
 				break forLoop
 			} else if !tdb.nameSet {
 				tdb.name = tok.current()
 				tdb.nameSet = true
-				log.Info().Msg("typeDefBlob name successfully parsed")
+				log.Debug("typeDefBlob name successfully parsed")
 			} else if !tdb.longIdentifierSet {
 				tdb.longIdentifier = tok.current()
 				tdb.longIdentifierSet = true
-				log.Info().Msg("typeDefBlob longIdentifier successfully parsed")
+				log.Debug("typeDefBlob longIdentifier successfully parsed")
 			} else if !tdb.sizeSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 32)
 				if err != nil {
-					log.Err(err).Msg("typeDefBlob size could not be parsed")
+					log.Error("typeDefBlob size could not be parsed", "err", err)
 					break forLoop
 				}
 				tdb.size = uint32(buf)
 				tdb.sizeSet = true
-				log.Info().Msg("typeDefBlob size successfully parsed")
+				log.Debug("typeDefBlob size successfully parsed")
 			}
 		}
 	}

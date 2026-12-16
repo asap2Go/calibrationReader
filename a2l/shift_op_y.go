@@ -31,30 +31,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("shiftOpY could not be parsed")
+			log.Error("shiftOpY could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("shiftOpY could not be parsed")
+			log.Error("shiftOpY could not be parsed", "err", err)
 			break forLoop
 		} else if !soy.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("shiftOpY position could not be parsed")
+				log.Error("shiftOpY position could not be parsed", "err", err)
 				break forLoop
 			}
 			soy.Position = uint16(buf)
 			soy.PositionSet = true
-			log.Info().Msg("shiftOpY position successfully parsed")
+			log.Debug("shiftOpY position successfully parsed")
 		} else if !soy.DatatypeSet {
 			soy.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("shiftOpY datatype could not be parsed")
+				log.Error("shiftOpY datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			soy.DatatypeSet = true
-			log.Info().Msg("shiftOpY datatype successfully parsed")
+			log.Debug("shiftOpY datatype successfully parsed")
 			break forLoop
 		}
 	}

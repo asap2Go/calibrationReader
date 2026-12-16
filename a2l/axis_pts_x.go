@@ -29,46 +29,46 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("axisPtsX could not be parsed")
+			log.Error("axisPtsX could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("axisPtsX could not be parsed")
+			log.Error("axisPtsX could not be parsed", "err", err)
 			break forLoop
 		} else if !apX.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("axisPtsX position could not be parsed")
+				log.Error("axisPtsX position could not be parsed", "err", err)
 				break forLoop
 			}
 			apX.Position = uint16(buf)
 			apX.PositionSet = true
-			log.Info().Msg("axisPtsX position successfully parsed")
+			log.Debug("axisPtsX position successfully parsed")
 		} else if !apX.DatatypeSet {
 			apX.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPtsX datatype could not be parsed")
+				log.Error("axisPtsX datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			apX.DatatypeSet = true
-			log.Info().Msg("axisPtsX datatype successfully parsed")
+			log.Debug("axisPtsX datatype successfully parsed")
 		} else if !apX.IndexIncrSet {
 			apX.IndexIncr, err = parseIndexOrderEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPtsX indexIncr could not be parsed")
+				log.Error("axisPtsX indexIncr could not be parsed", "err", err)
 				break forLoop
 			}
 			apX.IndexIncrSet = true
-			log.Info().Msg("axisPtsX indexIncr successfully parsed")
+			log.Debug("axisPtsX indexIncr successfully parsed")
 		} else if !apX.AddressingSet {
 			apX.Addressing, err = parseAddrTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPtsX addressing could not be parsed")
+				log.Error("axisPtsX addressing could not be parsed", "err", err)
 				break forLoop
 			}
 			apX.AddressingSet = true
-			log.Info().Msg("axisPtsX addressing successfully parsed")
+			log.Debug("axisPtsX addressing successfully parsed")
 			break forLoop
 		}
 	}

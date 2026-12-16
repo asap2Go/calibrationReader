@@ -53,30 +53,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("ripAddrz could not be parsed")
+			log.Error("ripAddrz could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("ripAddrZ could not be parsed")
+			log.Error("ripAddrZ could not be parsed", "err", err)
 			break forLoop
 		} else if !raz.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("ripAddrz position could not be parsed")
+				log.Error("ripAddrz position could not be parsed", "err", err)
 				break forLoop
 			}
 			raz.Position = uint16(buf)
 			raz.PositionSet = true
-			log.Info().Msg("ripAddrz position successfully parsed")
+			log.Debug("ripAddrz position successfully parsed")
 		} else if !raz.DatatypeSet {
 			raz.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("ripAddrz datatype could not be parsed")
+				log.Error("ripAddrz datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			raz.DatatypeSet = true
-			log.Info().Msg("ripAddrz datatype successfully parsed")
+			log.Debug("ripAddrz datatype successfully parsed")
 			break forLoop
 		}
 	}

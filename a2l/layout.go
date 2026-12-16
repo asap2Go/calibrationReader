@@ -16,17 +16,17 @@ func parseLayout(tok *tokenGenerator) (layout, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("layout could not be parsed")
+		log.Error("layout could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("layout could not be parsed")
+		log.Error("layout could not be parsed", "err", err)
 	} else if !l.indexModeSet {
 		l.indexMode, err = parseIndexModeEnum(tok)
 		if err != nil {
-			log.Err(err).Msg("layout indexMode could not be parsed")
+			log.Error("layout indexMode could not be parsed", "err", err)
 		}
 		l.indexModeSet = true
-		log.Info().Msg("layout indexMode successfully parsed")
+		log.Debug("layout indexMode successfully parsed")
 	}
 	return l, err
 }

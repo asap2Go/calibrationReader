@@ -21,32 +21,32 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("coeffsLinear could not be parsed")
+			log.Error("coeffsLinear could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("coeffsLinear could not be parsed")
+			log.Error("coeffsLinear could not be parsed", "err", err)
 			break forLoop
 		} else if !cl.ASet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffsLinear a could not be parsed")
+				log.Error("coeffsLinear a could not be parsed", "err", err)
 				break forLoop
 			}
 			cl.A = buf
 			cl.ASet = true
-			log.Info().Msg("coeffsLinear a successfully parsed")
+			log.Debug("coeffsLinear a successfully parsed")
 		} else if !cl.BSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("coeffsLinear b could not be parsed")
+				log.Error("coeffsLinear b could not be parsed", "err", err)
 				break forLoop
 			}
 			cl.B = buf
 			cl.BSet = true
-			log.Info().Msg("coeffsLinear b successfully parsed")
+			log.Debug("coeffsLinear b successfully parsed")
 			break forLoop
 		}
 	}

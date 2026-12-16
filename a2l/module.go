@@ -2,7 +2,6 @@ package a2l
 
 import (
 	"errors"
-	"fmt"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -171,7 +170,7 @@ func parseModule(tok *tokenGenerator) (Module, error) {
 
 	err = parseModuleHead(tok, &myModule)
 	if err != nil {
-		log.Err(err).Msg("module could not be parsed")
+		log.Error("module could not be parsed", "err", err)
 		myModule.prepareLayouts()
 		return myModule, err
 	}
@@ -181,216 +180,216 @@ forLoop:
 		case beginA2mlToken:
 			myModule.a2ml, err = parseA2ML(tok)
 			if err != nil {
-				log.Err(err).Msg("module a2ml could not be parsed")
+				log.Error("module a2ml could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("module a2ml successfully parsed")
+			log.Debug("module a2ml successfully parsed")
 		case beginAxisPtsToken:
 			bufAxisPts, err = parseAxisPts(tok)
 			if err != nil {
-				log.Err(err).Msg("module axisPts could not be parsed")
+				log.Error("module axisPts could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.AxisPts, "AXIS_PTS", bufAxisPts.name, bufAxisPts)
-			log.Info().Msg("module axisPts successfully parsed")
+			log.Debug("module axisPts successfully parsed")
 		case beginBlobToken:
 			bufBlob, err = parseBlob(tok)
 			if err != nil {
-				log.Err(err).Msg("module blob could not be parsed")
+				log.Error("module blob could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.blobs, "BLOB", bufBlob.name, bufBlob)
-			log.Info().Msg("module blob successfully parsed")
+			log.Debug("module blob successfully parsed")
 		case beginCharacteristicToken:
 			bufCharacteristic, err = parseCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("module characteristic could not be parsed")
+				log.Error("module characteristic could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.Characteristics, "CHARACTERISTIC", bufCharacteristic.Name, bufCharacteristic)
-			log.Info().Msg("module characteristic successfully parsed")
+			log.Debug("module characteristic successfully parsed")
 		case beginCompuMethodToken:
 			bufCompuMethod, err = parseCompuMethod(tok)
 			if err != nil {
-				log.Err(err).Msg("module compuMethod could not be parsed")
+				log.Error("module compuMethod could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.CompuMethods, "COMPU_METHOD", bufCompuMethod.Name, bufCompuMethod)
-			log.Info().Msg("module compuMethod successfully parsed")
+			log.Debug("module compuMethod successfully parsed")
 		case beginCompuTabToken:
 			bufCompuTab, err = parseCompuTab(tok)
 			if err != nil {
-				log.Err(err).Msg("module compuTab could not be parsed")
+				log.Error("module compuTab could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.CompuTabs, "COMPU_TAB", bufCompuTab.Name, bufCompuTab)
-			log.Info().Msg("module compuTab successfully parsed")
+			log.Debug("module compuTab successfully parsed")
 		case beginCompuVtabToken:
 			bufCompuVtab, err = parseCompuVtab(tok)
 			if err != nil {
-				log.Err(err).Msg("module compuVtab could not be parsed")
+				log.Error("module compuVtab could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.CompuVTabs, "COMPU_VTAB", bufCompuVtab.Name, bufCompuVtab)
-			log.Info().Msg("module compuVtab successfully parsed")
+			log.Debug("module compuVtab successfully parsed")
 		case beginCompuVtabRangeToken:
 			bufCompuVtabRange, err = parseCompuVtabRange(tok)
 			if err != nil {
-				log.Err(err).Msg("module compuVtabRange could not be parsed")
+				log.Error("module compuVtabRange could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.CompuVTabRanges, "COMPU_VTAB_RANGE", bufCompuVtabRange.Name, bufCompuVtabRange)
-			log.Info().Msg("module compuVtabRange successfully parsed")
+			log.Debug("module compuVtabRange successfully parsed")
 		case beginFrameToken:
 			myModule.frame, err = parseFrame(tok)
 			if err != nil {
-				log.Err(err).Msg("module frame could not be parsed")
+				log.Error("module frame could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("module frame successfully parsed")
+			log.Debug("module frame successfully parsed")
 		case beginFunctionToken:
 			bufFunction, err = parseFunction(tok)
 			if err != nil {
-				log.Err(err).Msg("module function could not be parsed")
+				log.Error("module function could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.Functions, "FUNCTION", bufFunction.name, bufFunction)
-			log.Info().Msg("module function successfully parsed")
+			log.Debug("module function successfully parsed")
 		case beginGroupToken:
 			bufGroup, err = parseGroup(tok)
 			if err != nil {
-				log.Err(err).Msg("module group could not be parsed")
+				log.Error("module group could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.Groups, "GROUP", bufGroup.groupName, bufGroup)
-			log.Info().Msg("module group successfully parsed")
+			log.Debug("module group successfully parsed")
 		case beginIfDataToken:
 			bufIfData, err = parseIfData(tok)
 			if err != nil {
-				log.Err(err).Msg("module ifData could not be parsed")
+				log.Error("module ifData could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.ifData, "IF_DATA", bufIfData.name, bufIfData)
-			log.Info().Msg("module ifData successfully parsed")
+			log.Debug("module ifData successfully parsed")
 		case beginInstanceToken:
 			bufInstance, err = parseInstance(tok)
 			if err != nil {
-				log.Err(err).Msg("module instance could not be parsed")
+				log.Error("module instance could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.instances, "INSTANCE", bufInstance.name, bufInstance)
-			log.Info().Msg("module instance successfully parsed")
+			log.Debug("module instance successfully parsed")
 		case beginMeasurementToken:
 			bufMeasurement, err = parseMeasurement(tok)
 			if err != nil {
-				log.Err(err).Msg("module measurement could not be parsed")
+				log.Error("module measurement could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.Measurements, "MEASUREMENT", bufMeasurement.name, bufMeasurement)
-			log.Info().Msg("module measurement successfully parsed")
+			log.Debug("module measurement successfully parsed")
 		case beginModCommonToken:
 			myModule.ModCommon, err = parseModCommon(tok)
 			if err != nil {
-				log.Err(err).Msg("module modCommon could not be parsed")
+				log.Error("module modCommon could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("module modCommon successfully parsed")
+			log.Debug("module modCommon successfully parsed")
 		case beginModParToken:
 			myModule.ModPar, err = parseModPar(tok)
 			if err != nil {
-				log.Err(err).Msg("module modPar could not be parsed")
+				log.Error("module modPar could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("module modPar successfully parsed")
+			log.Debug("module modPar successfully parsed")
 		case beginRecordLayoutToken:
 			bufRecordLayout, err = parseRecordLayout(tok)
 			if err != nil {
-				log.Err(err).Msg("module recordLayout could not be parsed")
+				log.Error("module recordLayout could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.RecordLayouts, "RECORD_LAYOUT", bufRecordLayout.Name, bufRecordLayout)
-			log.Info().Msg("module recordLayout successfully parsed")
+			log.Debug("module recordLayout successfully parsed")
 		case beginTransformerToken:
 			bufTransformer, err = parseTransformer(tok)
 			if err != nil {
-				log.Err(err).Msg("module transformer could not be parsed")
+				log.Error("module transformer could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.transformers, "TRANSFORMER", bufTransformer.name, bufTransformer)
-			log.Info().Msg("module transformer successfully parsed")
+			log.Debug("module transformer successfully parsed")
 		case beginTypeDefAxisToken:
 			bufTypeDefAxis, err = parseTypeDefAxis(tok)
 			if err != nil {
-				log.Err(err).Msg("module typeDefAxis could not be parsed")
+				log.Error("module typeDefAxis could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.typeDefAxis, "TYPEDEF_AXIS", bufTypeDefAxis.name, bufTypeDefAxis)
-			log.Info().Msg("module typeDefAxis successfully parsed")
+			log.Debug("module typeDefAxis successfully parsed")
 		case beginTypeDefBlobToken:
 			bufTypeDefBlob, err = parseTypeDefBlob(tok)
 			if err != nil {
-				log.Err(err).Msg("module typeDefBlob could not be parsed")
+				log.Error("module typeDefBlob could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.typeDefBlobs, "TYPEDEF_BLOB", bufTypeDefBlob.name, bufTypeDefBlob)
-			log.Info().Msg("module typeDefBlob successfully parsed")
+			log.Debug("module typeDefBlob successfully parsed")
 		case beginTypeDefCharacteristicToken:
 			bufTypeDefCharacteristic, err = parseTypeDefCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("module typeDefCharacteristic could not be parsed")
+				log.Error("module typeDefCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.typeDefCharacteristics, "TYPEDEF_CHARACTERISTIC", bufTypeDefCharacteristic.name, bufTypeDefCharacteristic)
-			log.Info().Msg("module typeDefCharacteristic successfully parsed")
+			log.Debug("module typeDefCharacteristic successfully parsed")
 		case beginTypeDefMeasurementToken:
 			bufTypeDefMeasurement, err = parseTypeDefMeasurement(tok)
 			if err != nil {
-				log.Err(err).Msg("module typeDefMeasurement could not be parsed")
+				log.Error("module typeDefMeasurement could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.typeDefMeasurements, "TYPEDEF_MEASUREMENT", bufTypeDefMeasurement.name, bufTypeDefMeasurement)
-			log.Info().Msg("module typeDefMeasurement successfully parsed")
+			log.Debug("module typeDefMeasurement successfully parsed")
 		case beginTypeDefStructureToken:
 			bufTypeDefStructure, err = parseTypeDefStructure(tok)
 			if err != nil {
-				log.Err(err).Msg("module typeDefStructure could not be parsed")
+				log.Error("module typeDefStructure could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.typeDefStructures, "TYPEDEF_STRUCTURE", bufTypeDefStructure.name, bufTypeDefStructure)
-			log.Info().Msg("module typeDefStructure successfully parsed")
+			log.Debug("module typeDefStructure successfully parsed")
 		case beginUnitToken:
 			bufUnit, err = parseUnit(tok)
 			if err != nil {
-				log.Err(err).Msg("module unit could not be parsed")
+				log.Error("module unit could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.Units, "UNIT", bufUnit.name, bufUnit)
-			log.Info().Msg("module unit successfully parsed")
+			log.Debug("module unit successfully parsed")
 		case beginUserRightsToken:
 			bufUserRights, err = parseUserRights(tok)
 			if err != nil {
-				log.Err(err).Msg("module userRights could not be parsed")
+				log.Error("module userRights could not be parsed", "err", err)
 				break forLoop
 			}
 			keep(&myModule, myModule.userRights, "USER_RIGHTS", bufUserRights.userLevelId, bufUserRights)
-			log.Info().Msg("module userRights successfully parsed")
+			log.Debug("module userRights successfully parsed")
 		case beginVariantCodingToken:
 			myModule.variantCoding, err = parseVariantCoding(tok)
 			if err != nil {
-				log.Err(err).Msg("module variantCoding could not be parsed")
+				log.Error("module variantCoding could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("module variantCoding successfully parsed")
+			log.Debug("module variantCoding successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("module could not be parsed")
+				log.Error("module could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endModuleToken {
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("module could not be parsed")
+				log.Error("module could not be parsed", "err", err)
 				break forLoop
 			}
 		}
@@ -406,7 +405,7 @@ forLoop:
 func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	entryIndex := tok.index
 	//Bulk init of an average number of objects contained in a modern a2l-file.
-	log.Info().Msg("creating maps for module subtypes")
+	log.Debug("creating maps for module subtypes")
 	myModule := Module{a2mlCache: &a2mlCache{}}
 	myModule.AxisPts = make(map[string]axisPts, atLeast(axisPtsCount, 16))
 	myModule.blobs = make(map[string]blob, 5)
@@ -431,7 +430,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	myModule.userRights = make(map[string]userRights, 1000)
 	err := parseModuleHead(tok, &myModule)
 	if err != nil {
-		log.Err(err).Msg("module could not be parsed")
+		log.Error("module could not be parsed", "err", err)
 		myModule.prepareLayouts()
 		return myModule, err
 	}
@@ -439,7 +438,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	var endIndex int
 	startIndex = tok.index
 
-	log.Info().Int("startIndex", startIndex).Msg("MODULE begins at index")
+	log.Debug("MODULE begins at index", "startIndex", startIndex)
 	//find the first /end MODULE token; the tokenizer already recorded it
 	if tokenList == nil && endModuleIndex >= 0 && endModuleIndex < tokenCount() && tokenAt(endModuleIndex) == endModuleToken {
 		endIndex = endModuleIndex
@@ -456,7 +455,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 		myModule.prepareLayouts()
 		return myModule, err
 	}
-	log.Info().Int("endIndex", endIndex).Msg("MODULE ends at index")
+	log.Debug("MODULE ends at index", "endIndex", endIndex)
 	ranges := moduleRanges(startIndex, endIndex, numProc)
 	if len(ranges) == 0 {
 		// nothing to share out, or blocks that are not closed: the
@@ -470,7 +469,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	parts := make([]moduleParts, len(ranges))
 	collectors := startCollectors(&myModule, parts)
 	for i, r := range ranges {
-		log.Info().Msg(("goroutine " + fmt.Sprint(i) + " starting index: " + fmt.Sprint(r[0]) + " until end at index: " + fmt.Sprint(r[1]) + " of " + fmt.Sprint(endIndex)))
+		log.Debug("goroutine starting", "goroutine", i, "startIndex", r[0], "endIndex", r[1], "of", endIndex)
 		go parseModuleMainLoop(wgParsers, r[0], r[1], &parts[i])
 	}
 	wgParsers.Wait()
@@ -480,7 +479,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 			// An object did not end where the next goroutine started:
 			// the blocks inside it are not closed in pairs, so what the
 			// tokenizer took for the start of an object was none.
-			log.Warn().Msg("blocks of the module are not closed in pairs, parsing it sequentially")
+			log.Warn("blocks of the module are not closed in pairs, parsing it sequentially")
 			tok.index = entryIndex
 			return parseModule(tok)
 		}
@@ -488,7 +487,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	if collectors.dups > 0 {
 		// duplicate names: only sequential parsing keeps the file order
 		// (the last definition wins) deterministically
-		log.Warn().Int32("duplicates", collectors.dups).Msg("duplicate object names in module, parsing it sequentially")
+		log.Warn("duplicate object names in module, parsing it sequentially", "duplicates", collectors.dups)
 		tok.index = entryIndex
 		return parseModule(tok)
 	}
@@ -497,7 +496,7 @@ func parseModuleMultithreaded(tok *tokenGenerator) (Module, error) {
 	tok.index = endIndex
 	if len(myModule.errors) > 0 {
 		err = myModule.errors[0]
-		log.Warn().Int("Number of errors", len(myModule.errors)).Msg("error while parsing module in parallel")
+		log.Warn("error while parsing module in parallel", "Number of errors", len(myModule.errors))
 	}
 	myModule.prepareLayouts()
 	return myModule, err
@@ -596,245 +595,245 @@ forLoop:
 			var bufA2ml a2ml
 			bufA2ml, err = parseA2ML(&tg)
 			if err != nil {
-				log.Err(err).Msg("module a2ml could not be parsed")
+				log.Error("module a2ml could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.a2ml = append(parts.a2ml, bufA2ml)
-			log.Info().Msg("module a2ml successfully parsed")
+			log.Debug("module a2ml successfully parsed")
 		case beginAxisPtsToken:
 			bufAxisPts, err = parseAxisPts(&tg)
 			if err != nil {
-				log.Err(err).Msg("module axisPts could not be parsed")
+				log.Error("module axisPts could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.axisPts.add(bufAxisPts)
-			log.Info().Msg("module axisPts successfully parsed")
+			log.Debug("module axisPts successfully parsed")
 		case beginBlobToken:
 			bufBlob, err = parseBlob(&tg)
 			if err != nil {
-				log.Err(err).Msg("module blob could not be parsed")
+				log.Error("module blob could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.blob.add(bufBlob)
-			log.Info().Msg("module blob successfully parsed")
+			log.Debug("module blob successfully parsed")
 		case beginCharacteristicToken:
 			bufCharacteristic, err = parseCharacteristic(&tg)
 			if err != nil {
-				log.Err(err).Msg("module characteristic could not be parsed")
+				log.Error("module characteristic could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.characteristic.add(bufCharacteristic)
-			log.Info().Msg("module characteristic successfully parsed")
+			log.Debug("module characteristic successfully parsed")
 		case beginCompuMethodToken:
 			bufCompuMethod, err = parseCompuMethod(&tg)
 			if err != nil {
-				log.Err(err).Msg("module compuMethod could not be parsed")
+				log.Error("module compuMethod could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.compuMethod.add(bufCompuMethod)
-			log.Info().Msg("module compuMethod successfully parsed")
+			log.Debug("module compuMethod successfully parsed")
 		case beginCompuTabToken:
 			bufCompuTab, err = parseCompuTab(&tg)
 			if err != nil {
-				log.Err(err).Msg("module compuTab could not be parsed")
+				log.Error("module compuTab could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.compuTab.add(bufCompuTab)
-			log.Info().Msg("module compuTab successfully parsed")
+			log.Debug("module compuTab successfully parsed")
 		case beginCompuVtabToken:
 			bufCompuVtab, err = parseCompuVtab(&tg)
 			if err != nil {
-				log.Err(err).Msg("module compuVtab could not be parsed")
+				log.Error("module compuVtab could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.compuVtab.add(bufCompuVtab)
-			log.Info().Msg("module compuVtab successfully parsed")
+			log.Debug("module compuVtab successfully parsed")
 		case beginCompuVtabRangeToken:
 			bufCompuVtabRange, err = parseCompuVtabRange(&tg)
 			if err != nil {
-				log.Err(err).Msg("module compuVtabRange could not be parsed")
+				log.Error("module compuVtabRange could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.compuVtabRange.add(bufCompuVtabRange)
-			log.Info().Msg("module compuVtabRange successfully parsed")
+			log.Debug("module compuVtabRange successfully parsed")
 		case beginFrameToken:
 			var bufFrame frame
 			bufFrame, err = parseFrame(&tg)
 			if err != nil {
-				log.Err(err).Msg("module frame could not be parsed")
+				log.Error("module frame could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.frame = append(parts.frame, bufFrame)
-			log.Info().Msg("module frame successfully parsed")
+			log.Debug("module frame successfully parsed")
 		case beginFunctionToken:
 			bufFunction, err = parseFunction(&tg)
 			if err != nil {
-				log.Err(err).Msg("module function could not be parsed")
+				log.Error("module function could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.function.add(bufFunction)
-			log.Info().Msg("module function successfully parsed")
+			log.Debug("module function successfully parsed")
 		case beginGroupToken:
 			bufGroup, err = parseGroup(&tg)
 			if err != nil {
-				log.Err(err).Msg("module group could not be parsed")
+				log.Error("module group could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.group.add(bufGroup)
-			log.Info().Msg("module group successfully parsed")
+			log.Debug("module group successfully parsed")
 		case beginIfDataToken:
 			bufIfData, err = parseIfData(&tg)
 			if err != nil {
-				log.Err(err).Msg("module ifData could not be parsed")
+				log.Error("module ifData could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.ifData.add(bufIfData)
-			log.Info().Msg("module ifData successfully parsed")
+			log.Debug("module ifData successfully parsed")
 		case beginInstanceToken:
 			bufInstance, err = parseInstance(&tg)
 			if err != nil {
-				log.Err(err).Msg("module instance could not be parsed")
+				log.Error("module instance could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.instance.add(bufInstance)
-			log.Info().Msg("module instance successfully parsed")
+			log.Debug("module instance successfully parsed")
 		case beginMeasurementToken:
 			bufMeasurement, err = parseMeasurement(&tg)
 			if err != nil {
-				log.Err(err).Msg("module measurement could not be parsed")
+				log.Error("module measurement could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.measurement.add(bufMeasurement)
-			log.Info().Msg("module measurement successfully parsed")
+			log.Debug("module measurement successfully parsed")
 		case beginModCommonToken:
 			var bufModCommon modCommon
 			bufModCommon, err = parseModCommon(&tg)
 			if err != nil {
-				log.Err(err).Msg("module modCommon could not be parsed")
+				log.Error("module modCommon could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.modCommon = append(parts.modCommon, bufModCommon)
-			log.Info().Msg("module modCommon successfully parsed")
+			log.Debug("module modCommon successfully parsed")
 		case beginModParToken:
 			var bufModPar modPar
 			bufModPar, err = parseModPar(&tg)
 			if err != nil {
-				log.Err(err).Msg("module modPar could not be parsed")
+				log.Error("module modPar could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.modPar = append(parts.modPar, bufModPar)
-			log.Info().Msg("module modPar successfully parsed")
+			log.Debug("module modPar successfully parsed")
 		case beginRecordLayoutToken:
 			bufRecordLayout, err = parseRecordLayout(&tg)
 			if err != nil {
-				log.Err(err).Msg("module recordLayout could not be parsed")
+				log.Error("module recordLayout could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.recordLayout.add(bufRecordLayout)
-			log.Info().Msg("module recordLayout successfully parsed")
+			log.Debug("module recordLayout successfully parsed")
 		case beginTransformerToken:
 			bufTransformer, err = parseTransformer(&tg)
 			if err != nil {
-				log.Err(err).Msg("module transformer could not be parsed")
+				log.Error("module transformer could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.transformer.add(bufTransformer)
-			log.Info().Msg("module transformer successfully parsed")
+			log.Debug("module transformer successfully parsed")
 		case beginTypeDefAxisToken:
 			bufTypeDefAxis, err = parseTypeDefAxis(&tg)
 			if err != nil {
-				log.Err(err).Msg("module typeDefAxis could not be parsed")
+				log.Error("module typeDefAxis could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.typeDefAxis.add(bufTypeDefAxis)
-			log.Info().Msg("module typeDefAxis successfully parsed")
+			log.Debug("module typeDefAxis successfully parsed")
 		case beginTypeDefBlobToken:
 			bufTypeDefBlob, err = parseTypeDefBlob(&tg)
 			if err != nil {
-				log.Err(err).Msg("module typeDefBlob could not be parsed")
+				log.Error("module typeDefBlob could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.typeDefBlob.add(bufTypeDefBlob)
-			log.Info().Msg("module typeDefBlob successfully parsed")
+			log.Debug("module typeDefBlob successfully parsed")
 		case beginTypeDefCharacteristicToken:
 			bufTypeDefCharacteristic, err = parseTypeDefCharacteristic(&tg)
 			if err != nil {
-				log.Err(err).Msg("module typeDefCharacteristic could not be parsed")
+				log.Error("module typeDefCharacteristic could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.typeDefCharacteristic.add(bufTypeDefCharacteristic)
-			log.Info().Msg("module typeDefCharacteristic successfully parsed")
+			log.Debug("module typeDefCharacteristic successfully parsed")
 		case beginTypeDefMeasurementToken:
 			bufTypeDefMeasurement, err = parseTypeDefMeasurement(&tg)
 			if err != nil {
-				log.Err(err).Msg("module typeDefMeasurement could not be parsed")
+				log.Error("module typeDefMeasurement could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.typeDefMeasurement.add(bufTypeDefMeasurement)
-			log.Info().Msg("module typeDefMeasurement successfully parsed")
+			log.Debug("module typeDefMeasurement successfully parsed")
 		case beginTypeDefStructureToken:
 			bufTypeDefStructure, err = parseTypeDefStructure(&tg)
 			if err != nil {
-				log.Err(err).Msg("module typeDefStructure could not be parsed")
+				log.Error("module typeDefStructure could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.typeDefStructure.add(bufTypeDefStructure)
-			log.Info().Msg("module typeDefStructure successfully parsed")
+			log.Debug("module typeDefStructure successfully parsed")
 		case beginUnitToken:
 			bufUnit, err = parseUnit(&tg)
 			if err != nil {
-				log.Err(err).Msg("module unit could not be parsed")
+				log.Error("module unit could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.unit.add(bufUnit)
-			log.Info().Msg("module unit successfully parsed")
+			log.Debug("module unit successfully parsed")
 		case beginUserRightsToken:
 			bufUserRights, err = parseUserRights(&tg)
 			if err != nil {
-				log.Err(err).Msg("module userRights could not be parsed")
+				log.Error("module userRights could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.userRights.add(bufUserRights)
-			log.Info().Msg("module userRights successfully parsed")
+			log.Debug("module userRights successfully parsed")
 		case beginVariantCodingToken:
 			var bufVariantCoding variantCoding
 			bufVariantCoding, err = parseVariantCoding(&tg)
 			if err != nil {
-				log.Err(err).Msg("module variantCoding could not be parsed")
+				log.Error("module variantCoding could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			}
 			parts.variantCoding = append(parts.variantCoding, bufVariantCoding)
-			log.Info().Msg("module variantCoding successfully parsed")
+			log.Debug("module variantCoding successfully parsed")
 		default:
 			if tg.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("module could not be parsed")
+				log.Error("module could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			} else if tg.current() == endModuleToken {
@@ -842,7 +841,7 @@ forLoop:
 			} else if isKeyword(tg.current()) {
 				// as the sequential parser: a keyword that does not belong here
 				err = errors.New("unexpected token " + tg.current())
-				log.Err(err).Msg("module could not be parsed")
+				log.Error("module could not be parsed", "err", err)
 				parts.errors = append(parts.errors, err)
 				break forLoop
 			} else if tg.index >= maxIndex {

@@ -19,21 +19,21 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("fixAxisParList could not be parsed")
+			log.Error("fixAxisParList could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endFixAxisParListToken {
 			fapl.axisPtsValueSet = true
-			log.Info().Msg("fixAxisParList axisPtsValue successfully parsed")
+			log.Debug("fixAxisParList axisPtsValue successfully parsed")
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("fixAxisParList could not be parsed")
+			log.Error("fixAxisParList could not be parsed", "err", err)
 			break forLoop
 		} else if !fapl.axisPtsValueSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("attribute axisPtsValue could not be parsed")
+				log.Error("attribute axisPtsValue could not be parsed", "err", err)
 				break forLoop
 			}
 			fapl.axisPtsValue = append(fapl.axisPtsValue, buf)

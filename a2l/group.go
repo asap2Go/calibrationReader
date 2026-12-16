@@ -29,79 +29,79 @@ forLoop:
 			var buf annotation
 			buf, err = parseAnnotation(tok)
 			if err != nil {
-				log.Err(err).Msg("group annotation could not be parsed")
+				log.Error("group annotation could not be parsed", "err", err)
 				break forLoop
 			}
 			g.annotation = append(g.annotation, buf)
-			log.Info().Msg("group annotation successfully parsed")
+			log.Debug("group annotation successfully parsed")
 		case beginFunctionListToken:
 			g.functionList, err = parseFunctionList(tok)
 			if err != nil {
-				log.Err(err).Msg("group functionList could not be parsed")
+				log.Error("group functionList could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("group functionList successfully parsed")
+			log.Debug("group functionList successfully parsed")
 		case beginIfDataToken:
 			var buf IfData
 			buf, err = parseIfData(tok)
 			if err != nil {
-				log.Err(err).Msg("group ifData could not be parsed")
+				log.Error("group ifData could not be parsed", "err", err)
 				break forLoop
 			}
 			g.ifData = append(g.ifData, buf)
-			log.Info().Msg("group ifData successfully parsed")
+			log.Debug("group ifData successfully parsed")
 		case beginRefCharacteristicToken:
 			g.refCharacteristic, err = parseRefCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("group refCharacteristic could not be parsed")
+				log.Error("group refCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("group refCharacteristic successfully parsed")
+			log.Debug("group refCharacteristic successfully parsed")
 		case beginRefMeasurementToken:
 			g.refMeasurement, err = parseRefMeasurement(tok)
 			if err != nil {
-				log.Err(err).Msg("group refMeasurement could not be parsed")
+				log.Error("group refMeasurement could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("group refMeasurement successfully parsed")
+			log.Debug("group refMeasurement successfully parsed")
 		case rootToken:
 			g.root, err = parseRoot(tok)
 			if err != nil {
-				log.Err(err).Msg("group root could not be parsed")
+				log.Error("group root could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("group root successfully parsed")
+			log.Debug("group root successfully parsed")
 		case beginSubGroupToken:
 			g.subGroup, err = parseSubGroup(tok)
 			if err != nil {
-				log.Err(err).Msg("group subGroup could not be parsed")
+				log.Error("group subGroup could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("group subGroup successfully parsed")
+			log.Debug("group subGroup successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("group could not be parsed")
+				log.Error("group could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endGroupToken {
 				if !g.groupLongIdentifierSet {
 					err = missing(endGroupToken, g.groupName, required{"GroupName", g.groupNameSet}, required{"GroupLongIdentifier", g.groupLongIdentifierSet})
-					log.Err(err).Msg("group could not be parsed")
+					log.Error("group could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("group could not be parsed")
+				log.Error("group could not be parsed", "err", err)
 				break forLoop
 			} else if !g.groupNameSet {
 				g.groupName = tok.current()
 				g.groupNameSet = true
-				log.Info().Msg("group groupName successfully parsed")
+				log.Debug("group groupName successfully parsed")
 			} else if !g.groupLongIdentifierSet {
 				g.groupLongIdentifier = tok.current()
 				g.groupLongIdentifierSet = true
-				log.Info().Msg("group groupLongIdentifier successfully parsed")
+				log.Debug("group groupLongIdentifier successfully parsed")
 			}
 		}
 	}

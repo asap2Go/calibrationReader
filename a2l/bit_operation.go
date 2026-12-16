@@ -27,34 +27,34 @@ forLoop:
 		case leftShiftToken:
 			bo.leftShift, err = parseLeftShift(tok)
 			if err != nil {
-				log.Err(err).Msg("bitOperation leftShift could not be parsed")
+				log.Error("bitOperation leftShift could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("bitOperation leftShift successfully parsed")
+			log.Debug("bitOperation leftShift successfully parsed")
 		case rightShiftToken:
 			bo.rightShift, err = parseRightShift(tok)
 			if err != nil {
-				log.Err(err).Msg("bitOperation rightShift could not be parsed")
+				log.Error("bitOperation rightShift could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("bitOperation rightShift successfully parsed")
+			log.Debug("bitOperation rightShift successfully parsed")
 		case signExtendToken:
 			bo.signExtend, err = parseSignExtend(tok)
 			if err != nil {
-				log.Err(err).Msg("bitOperation signExtend could not be parsed")
+				log.Error("bitOperation signExtend could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("bitOperation signExtend successfully parsed")
+			log.Debug("bitOperation signExtend successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("bitOperation could not be parsed")
+				log.Error("bitOperation could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endBitOperationToken {
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("bitOperation could not be parsed")
+				log.Error("bitOperation could not be parsed", "err", err)
 			}
 		}
 	}

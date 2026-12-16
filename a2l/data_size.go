@@ -17,19 +17,19 @@ func parseDataSize(tok *tokenGenerator) (dataSize, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("dataSize could not be parsed")
+		log.Error("dataSize could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("dataSize could not be parsed")
+		log.Error("dataSize could not be parsed", "err", err)
 	} else if !ds.sizeSet {
 		var buf uint64
 		buf, err = strconv.ParseUint(tok.current(), 10, 16)
 		if err != nil {
-			log.Err(err).Msg("dataSize size could not be parsed")
+			log.Error("dataSize size could not be parsed", "err", err)
 		}
 		ds.size = uint16(buf)
 		ds.sizeSet = true
-		log.Info().Msg("dataSize size successfully parsed")
+		log.Debug("dataSize size successfully parsed")
 	}
 	return ds, err
 }

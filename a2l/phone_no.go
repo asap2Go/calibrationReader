@@ -16,14 +16,14 @@ func parsePhoneNo(tok *tokenGenerator) (phoneNo, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("phoneNo could not be parsed")
+		log.Error("phoneNo could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("phoneNo could not be parsed")
+		log.Error("phoneNo could not be parsed", "err", err)
 	} else if !pn.telnumSet {
 		pn.telnum = tok.current()
 		pn.telnumSet = true
-		log.Info().Msg("phoneNo telnum successfully parsed")
+		log.Debug("phoneNo telnum successfully parsed")
 	}
 	return pn, err
 }

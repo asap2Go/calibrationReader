@@ -82,221 +82,221 @@ forLoop:
 			var buf annotation
 			buf, err = parseAnnotation(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts annotation could not be parsed")
+				log.Error("axisPts annotation could not be parsed", "err", err)
 				break forLoop
 			}
 			ap.annotation = append(ap.annotation, buf)
-			log.Info().Msg("axisPts annotation successfully parsed")
+			log.Debug("axisPts annotation successfully parsed")
 		case byteOrderToken:
 			ap.byteOrder, err = parseByteOrder(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts byteOrder could not be parsed")
+				log.Error("axisPts byteOrder could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts byteOrder successfully parsed")
+			log.Debug("axisPts byteOrder successfully parsed")
 		case calibrationAccessToken:
 			ap.calibrationAccess, err = parseCalibrationAccessEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts calibrationAccess could not be parsed")
+				log.Error("axisPts calibrationAccess could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts calibrationAccess successfully parsed")
+			log.Debug("axisPts calibrationAccess successfully parsed")
 		case depositToken:
 			ap.deposit, err = parseDeposit(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts deposit could not be parsed")
+				log.Error("axisPts deposit could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts deposit successfully parsed")
+			log.Debug("axisPts deposit successfully parsed")
 		case displayIdentifierToken:
 			ap.displayIdentifier, err = parseDisplayIdentifier(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts displayIdentifier could not be parsed")
+				log.Error("axisPts displayIdentifier could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts displayIdentifier successfully parsed")
+			log.Debug("axisPts displayIdentifier successfully parsed")
 		case ecuAddressExtensionToken:
 			ap.ecuAddressExtension, err = parseECUAddressExtension(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts ecuAddressExtension could not be parsed")
+				log.Error("axisPts ecuAddressExtension could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts ecuAddressExtension successfully parsed")
+			log.Debug("axisPts ecuAddressExtension successfully parsed")
 		case extendedLimitsToken:
 			ap.extendedLimits, err = parseExtendedLimits(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts extendedLimits could not be parsed")
+				log.Error("axisPts extendedLimits could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts extendedLimits successfully parsed")
+			log.Debug("axisPts extendedLimits successfully parsed")
 		case formatToken:
 			ap.format, err = parseFormat(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts format could not be parsed")
+				log.Error("axisPts format could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts format successfully parsed")
+			log.Debug("axisPts format successfully parsed")
 		case beginFunctionListToken:
 			var buf FunctionList
 			buf, err = parseFunctionList(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts functionList could not be parsed")
+				log.Error("axisPts functionList could not be parsed", "err", err)
 				break forLoop
 			}
 			ap.functionList = append(ap.functionList, buf)
-			log.Info().Msg("axisPts functionList successfully parsed")
+			log.Debug("axisPts functionList successfully parsed")
 		case guardRailsToken:
 			ap.guardRails, err = parseGuardRails(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts guardRails could not be parsed")
+				log.Error("axisPts guardRails could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts guardRails successfully parsed")
+			log.Debug("axisPts guardRails successfully parsed")
 		case beginIfDataToken:
 			var buf IfData
 			buf, err = parseIfData(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts ifData could not be parsed")
+				log.Error("axisPts ifData could not be parsed", "err", err)
 				break forLoop
 			}
 			ap.ifData = append(ap.ifData, buf)
-			log.Info().Msg("axisPts ifData successfully parsed")
+			log.Debug("axisPts ifData successfully parsed")
 		case maxRefreshToken:
 			ap.maxRefresh, err = parseMaxRefresh(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts maxRefresh could not be parsed")
+				log.Error("axisPts maxRefresh could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts maxRefresh successfully parsed")
+			log.Debug("axisPts maxRefresh successfully parsed")
 		case modelLinkToken:
 			ap.modelLink, err = parseModelLink(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts modelLink could not be parsed")
+				log.Error("axisPts modelLink could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts modelLink successfully parsed")
+			log.Debug("axisPts modelLink successfully parsed")
 		case monotonyToken:
 			ap.monotony, err = parseMonotony(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts monotony could not be parsed")
+				log.Error("axisPts monotony could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts monotony successfully parsed")
+			log.Debug("axisPts monotony successfully parsed")
 		case physUnitToken:
 			ap.physUnit, err = parsePhysUnit(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts physUnit could not be parsed")
+				log.Error("axisPts physUnit could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts physUnit successfully parsed")
+			log.Debug("axisPts physUnit successfully parsed")
 		case readOnlyToken:
 			ap.readOnly, err = parseReadOnly(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts readOnly could not be parsed")
+				log.Error("axisPts readOnly could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts readOnly successfully parsed")
+			log.Debug("axisPts readOnly successfully parsed")
 		case refMemorySegmentToken:
 			ap.refMemorySegment, err = parseRefMemorySegment(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts refMemorySegment could not be parsed")
+				log.Error("axisPts refMemorySegment could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts refMemorySegment successfully parsed")
+			log.Debug("axisPts refMemorySegment successfully parsed")
 		case stepSizeToken:
 			ap.stepSize, err = parseStepSize(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts stepSize could not be parsed")
+				log.Error("axisPts stepSize could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts stepSize successfully parsed")
+			log.Debug("axisPts stepSize successfully parsed")
 		case symbolLinkToken:
 			ap.symbolLink, err = parseSymbolLink(tok)
 			if err != nil {
-				log.Err(err).Msg("axisPts symbolLink could not be parsed")
+				log.Error("axisPts symbolLink could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("axisPts symbolLink successfully parsed")
+			log.Debug("axisPts symbolLink successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("axisPts could not be parsed")
+				log.Error("axisPts could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endAxisPtsToken {
 				if !ap.upperLimitSet {
 					err = missing(endAxisPtsToken, ap.name, required{"Name", ap.nameSet}, required{"LongIdentifier", ap.longIdentifierSet}, required{"Address", ap.addressSet}, required{"InputQuantity", ap.inputQuantitySet}, required{"DepositIdent", ap.depositIdentSet}, required{"MaxDiff", ap.maxDiffSet}, required{"Conversion", ap.conversionSet}, required{"MaxAxisPoints", ap.maxAxisPointsSet}, required{"LowerLimit", ap.lowerLimitSet}, required{"UpperLimit", ap.upperLimitSet})
-					log.Err(err).Msg("axisPts could not be parsed")
+					log.Error("axisPts could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("axisPts could not be parsed")
+				log.Error("axisPts could not be parsed", "err", err)
 				break forLoop
 			} else if !ap.nameSet {
 				ap.name = tok.current()
 				ap.nameSet = true
-				log.Info().Msg("axisPts name successfully parsed")
+				log.Debug("axisPts name successfully parsed")
 			} else if !ap.longIdentifierSet {
 				ap.longIdentifier = tok.current()
 				ap.longIdentifierSet = true
-				log.Info().Msg("axisPts longIdentifier successfully parsed")
+				log.Debug("axisPts longIdentifier successfully parsed")
 			} else if !ap.addressSet {
 				ap.address = tok.current()
 				ap.addressSet = true
-				log.Info().Msg("axisPts address successfully parsed")
+				log.Debug("axisPts address successfully parsed")
 			} else if !ap.inputQuantitySet {
 				ap.inputQuantity = tok.current()
 				ap.inputQuantitySet = true
-				log.Info().Msg("axisPts inputQuantity successfully parsed")
+				log.Debug("axisPts inputQuantity successfully parsed")
 			} else if !ap.depositIdentSet {
 				ap.depositIdent = tok.current()
 				ap.depositIdentSet = true
-				log.Info().Msg("axisPts depositIdent successfully parsed")
+				log.Debug("axisPts depositIdent successfully parsed")
 			} else if !ap.maxDiffSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("axisPts maxDiff could not be parsed")
+					log.Error("axisPts maxDiff could not be parsed", "err", err)
 					break forLoop
 				}
 				ap.maxDiff = buf
 				ap.maxDiffSet = true
-				log.Info().Msg("axisPts maxDiff successfully parsed")
+				log.Debug("axisPts maxDiff successfully parsed")
 			} else if !ap.conversionSet {
 				ap.conversion = tok.current()
 				ap.conversionSet = true
-				log.Info().Msg("axisPts conversion successfully parsed")
+				log.Debug("axisPts conversion successfully parsed")
 			} else if !ap.maxAxisPointsSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 16)
 				if err != nil {
-					log.Err(err).Msg("axisPts maxAxisPoints could not be parsed")
+					log.Error("axisPts maxAxisPoints could not be parsed", "err", err)
 					break forLoop
 				}
 				ap.maxAxisPoints = uint16(buf)
 				ap.maxAxisPointsSet = true
-				log.Info().Msg("axisPts maxAxisPoints successfully parsed")
+				log.Debug("axisPts maxAxisPoints successfully parsed")
 			} else if !ap.lowerLimitSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("axisPts lowerLimit could not be parsed")
+					log.Error("axisPts lowerLimit could not be parsed", "err", err)
 					break forLoop
 				}
 				ap.lowerLimit = buf
 				ap.lowerLimitSet = true
-				log.Info().Msg("axisPts lowerLimit successfully parsed")
+				log.Debug("axisPts lowerLimit successfully parsed")
 			} else if !ap.upperLimitSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("axisPts upperLimit could not be parsed")
+					log.Error("axisPts upperLimit could not be parsed", "err", err)
 					break forLoop
 				}
 				ap.upperLimit = buf
 				ap.upperLimitSet = true
-				log.Info().Msg("axisPts upperLimit successfully parsed")
+				log.Debug("axisPts upperLimit successfully parsed")
 			}
 		}
 	}

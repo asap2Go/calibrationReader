@@ -14,7 +14,7 @@ import (
 
 	cr "github.com/asap2Go/calibrationReader"
 	"github.com/asap2Go/calibrationReader/a2l"
-	"github.com/rs/zerolog"
+	"log/slog"
 )
 
 type out struct {
@@ -48,7 +48,7 @@ func run() int {
 	flag.Parse()
 	a2l.SetParallelism(*workers)
 	if *verbose {
-		cr.SetLogger(zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr}).Level(zerolog.WarnLevel).With().Timestamp().Logger())
+		cr.SetLogger(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
 	}
 	if *measurements {
 		if err := printMeasurements(*a2lPath); err != nil {

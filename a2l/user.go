@@ -16,14 +16,14 @@ func parseUser(tok *tokenGenerator) (user, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("user could not be parsed")
+		log.Error("user could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("user could not be parsed")
+		log.Error("user could not be parsed", "err", err)
 	} else if !u.userNameSet {
 		u.userName = tok.current()
 		u.userNameSet = true
-		log.Info().Msg("user userName successfully parsed")
+		log.Debug("user userName successfully parsed")
 	}
 
 	return u, err

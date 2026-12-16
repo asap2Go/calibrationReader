@@ -20,21 +20,21 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("ifData: could not be parsed")
+			log.Error("ifData: could not be parsed", "err", err)
 			break forLoop
 		} else if tok.current() == endIfDataToken {
 			if !id.nameSet {
 				err = missing(endIfDataToken, id.name, required{"Name", id.nameSet})
-				log.Err(err).Msg("ifData: could not be parsed")
+				log.Error("ifData: could not be parsed", "err", err)
 				break forLoop
 			}
 			id.dataSet = true
-			log.Info().Msg("ifData data successfully parsed")
+			log.Debug("ifData data successfully parsed")
 			break forLoop
 		} else if !id.nameSet {
 			id.name = tok.current()
 			id.nameSet = true
-			log.Info().Msg("ifData name successfully parsed")
+			log.Debug("ifData name successfully parsed")
 		} else if !id.dataSet {
 			id.data = append(id.data, tok.current())
 		}

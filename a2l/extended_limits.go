@@ -21,32 +21,32 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("extendedLimits could not be parsed")
+			log.Error("extendedLimits could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("extendedLimits could not be parsed")
+			log.Error("extendedLimits could not be parsed", "err", err)
 			break forLoop
 		} else if !el.lowerLimitSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("extendedLimits lowerLimit could not be parsed")
+				log.Error("extendedLimits lowerLimit could not be parsed", "err", err)
 				break forLoop
 			}
 			el.lowerLimit = buf
 			el.lowerLimitSet = true
-			log.Info().Msg("extendedLimits lowerLimit successfully parsed")
+			log.Debug("extendedLimits lowerLimit successfully parsed")
 		} else if !el.upperLimitSet {
 			var buf float64
 			buf, err = strconv.ParseFloat(tok.current(), 64)
 			if err != nil {
-				log.Err(err).Msg("extendedLimits upperLimit could not be parsed")
+				log.Error("extendedLimits upperLimit could not be parsed", "err", err)
 				break forLoop
 			}
 			el.upperLimit = buf
 			el.upperLimitSet = true
-			log.Info().Msg("extendedLimits upperLimit successfully parsed")
+			log.Debug("extendedLimits upperLimit successfully parsed")
 			break forLoop
 		}
 	}

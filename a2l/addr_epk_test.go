@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseAddrEpk
@@ -14,7 +13,7 @@ import (
 
 func TestParseAddrEpk_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid addrEpk
 	tokenList = []string{emptyToken, "0x2000"}
 	tok := newTokenGenerator()
@@ -26,7 +25,7 @@ func TestParseAddrEpk_Valid(t *testing.T) {
 
 func TestParseAddrEpk_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty addrEpk
 	tokenList = []string{emptyToken, emptyToken}
 	tok := newTokenGenerator()
@@ -38,7 +37,7 @@ func TestParseAddrEpk_Empty(t *testing.T) {
 
 func TestParseAddrEpk_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid addrEpk
 	tokenList = []string{emptyToken, beginA2mlToken}
 	tok := newTokenGenerator()

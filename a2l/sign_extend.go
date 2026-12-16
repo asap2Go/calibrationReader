@@ -12,7 +12,7 @@ func parseSignExtend(tok *tokenGenerator) (SignExtendKeyword, error) {
 	if !se.valueSet {
 		se.value = true
 		se.valueSet = true
-		log.Info().Msg("signExtend value successfully parsed")
+		log.Debug("signExtend value successfully parsed")
 	}
 	return se, err
 }

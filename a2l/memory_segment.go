@@ -35,60 +35,60 @@ forLoop:
 			var buf IfData
 			buf, err = parseIfData(tok)
 			if err != nil {
-				log.Err(err).Msg("memorySegment ifData could not be parsed")
+				log.Error("memorySegment ifData could not be parsed", "err", err)
 				break forLoop
 			}
 			ms.ifData = append(ms.ifData, buf)
-			log.Info().Msg("memorySegment ifData successfully parsed")
+			log.Debug("memorySegment ifData successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("memorySegment could not be parsed")
+				log.Error("memorySegment could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endMemorySegmentToken {
 				if !ms.offsetSet {
 					err = missing(endMemorySegmentToken, ms.name, required{"Name", ms.nameSet}, required{"LongIdentifier", ms.longIdentifierSet}, required{"PrgType", ms.prgTypeSet}, required{"MemoryType", ms.memoryTypeSet}, required{"Attribute", ms.attributeSet}, required{"Address", ms.addressSet}, required{"Size", ms.sizeSet}, required{"Offset", ms.offsetSet})
-					log.Err(err).Msg("memorySegment could not be parsed")
+					log.Error("memorySegment could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) && !(tok.current() == reservedToken && ms.longIdentifierSet && !ms.prgTypeSet) {
 				// RESERVED is a keyword elsewhere and a program type here
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("memorySegment could not be parsed")
+				log.Error("memorySegment could not be parsed", "err", err)
 				break forLoop
 			} else if !ms.nameSet {
 				ms.name = tok.current()
 				ms.nameSet = true
-				log.Info().Msg("memorySegment name successfully parsed")
+				log.Debug("memorySegment name successfully parsed")
 			} else if !ms.longIdentifierSet {
 				ms.longIdentifier = tok.current()
 				ms.longIdentifierSet = true
-				log.Info().Msg("memorySegment longIdentifier successfully parsed")
+				log.Debug("memorySegment longIdentifier successfully parsed")
 			} else if !ms.prgTypeSet {
 				ms.prgType, err = parsePrgTypeEnum(tok)
 				if err != nil {
-					log.Err(err).Msg("memorySegment prgType could not be parsed")
+					log.Error("memorySegment prgType could not be parsed", "err", err)
 					break forLoop
 				}
 				ms.prgTypeSet = true
-				log.Info().Msg("memorySegment prgType successfully parsed")
+				log.Debug("memorySegment prgType successfully parsed")
 			} else if !ms.memoryTypeSet {
 				ms.memoryType, err = parseMemoryTypeEnum(tok)
 				if err != nil {
-					log.Err(err).Msg("memorySegment memoryType could not be parsed")
+					log.Error("memorySegment memoryType could not be parsed", "err", err)
 					break forLoop
 				}
 				ms.memoryTypeSet = true
-				log.Info().Msg("memorySegment memoryType successfully parsed")
+				log.Debug("memorySegment memoryType successfully parsed")
 			} else if !ms.attributeSet {
 				ms.attribute, err = parseAttributeEnum(tok)
 				if err != nil {
-					log.Err(err).Msg("memorySegment attribute could not be parsed")
+					log.Error("memorySegment attribute could not be parsed", "err", err)
 					break forLoop
 				}
 				ms.attributeSet = true
-				log.Info().Msg("memorySegment address successfully parsed")
+				log.Debug("memorySegment address successfully parsed")
 			} else if !ms.addressSet {
 				ms.address = tok.current()
 				ms.addressSet = true

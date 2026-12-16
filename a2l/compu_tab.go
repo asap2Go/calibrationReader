@@ -32,79 +32,79 @@ forLoop:
 		case defaultValueToken:
 			ct.DefaultValue, err = parseDefaultValue(tok)
 			if err != nil {
-				log.Err(err).Msg("compuTab defaultValue could not be parsed")
+				log.Error("compuTab defaultValue could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("compuTab defaultValue successfully parsed")
+			log.Debug("compuTab defaultValue successfully parsed")
 		case defaultValueNumericToken:
 			ct.DefaultValueNumeric, err = parseDefaultValueNumeric(tok)
 			if err != nil {
-				log.Err(err).Msg("compuTab defaultValueNumeric could not be parsed")
+				log.Error("compuTab defaultValueNumeric could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("compuTab defaultValueNumeric successfully parsed")
+			log.Debug("compuTab defaultValueNumeric successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("compuTab could not be parsed")
+				log.Error("compuTab could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endCompuTabToken {
 				if !ct.NumberValuePairsSet {
 					err = missing(endCompuTabToken, ct.Name, required{"Name", ct.NameSet}, required{"LongIdentifier", ct.longIdentifierSet}, required{"ConversionType", ct.ConversionTypeSet}, required{"NumberValuePairs", ct.NumberValuePairsSet})
-					log.Err(err).Msg("compuTab could not be parsed")
+					log.Error("compuTab could not be parsed", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("compuTab could not be parsed")
+				log.Error("compuTab could not be parsed", "err", err)
 				break forLoop
 			} else if !ct.NameSet {
 				ct.Name = tok.current()
 				ct.NameSet = true
-				log.Info().Msg("compuTab name successfully parsed")
+				log.Debug("compuTab name successfully parsed")
 			} else if !ct.longIdentifierSet {
 				ct.longIdentifier = tok.current()
 				ct.longIdentifierSet = true
-				log.Info().Msg("compuTab longIdentifier successfully parsed")
+				log.Debug("compuTab longIdentifier successfully parsed")
 			} else if !ct.ConversionTypeSet {
 				ct.ConversionType, err = parseConversionTypeEnum(tok)
 				if err != nil {
-					log.Err(err).Msg("compuTab conversionType could not be parsed")
+					log.Error("compuTab conversionType could not be parsed", "err", err)
 					break forLoop
 				}
 				ct.ConversionTypeSet = true
-				log.Info().Msg("compuTab conversionType successfully parsed")
+				log.Debug("compuTab conversionType successfully parsed")
 			} else if !ct.NumberValuePairsSet {
 				var buf uint64
 				buf, err = strconv.ParseUint(tok.current(), 10, 16)
 				if err != nil {
-					log.Err(err).Msg("compuTab numberValuePairs could not be parsed")
+					log.Error("compuTab numberValuePairs could not be parsed", "err", err)
 					break forLoop
 				}
 				ct.NumberValuePairs = uint16(buf)
 				ct.NumberValuePairsSet = true
-				log.Info().Msg("compuTab numberValuePairs successfully parsed")
+				log.Debug("compuTab numberValuePairs successfully parsed")
 			} else if !ct.InValSet || !ct.OutValSet {
 				var buf float64
 				buf, err = strconv.ParseFloat(tok.current(), 64)
 				if err != nil {
-					log.Err(err).Msg("compuTab inVal could not be parsed")
+					log.Error("compuTab inVal could not be parsed", "err", err)
 					break forLoop
 				}
 				ct.InVal = append(ct.InVal, buf)
-				log.Info().Msg("compuTab inVal successfully parsed")
+				log.Debug("compuTab inVal successfully parsed")
 				if uint16(len(ct.InVal)) == ct.NumberValuePairs {
 					ct.InValSet = true
-					log.Info().Msg("compuTab inVal successfully parsed")
+					log.Debug("compuTab inVal successfully parsed")
 				}
 				buf, err = strconv.ParseFloat(tok.next(), 64)
 				if err != nil {
-					log.Err(err).Msg("compuTab outVal could not be parsed")
+					log.Error("compuTab outVal could not be parsed", "err", err)
 					break forLoop
 				}
 				ct.OutVal = append(ct.OutVal, buf)
-				log.Info().Msg("compuTab outVal successfully parsed")
+				log.Debug("compuTab outVal successfully parsed")
 				if uint16(len(ct.OutVal)) == ct.NumberValuePairs {
 					ct.OutValSet = true
 				}

@@ -16,14 +16,14 @@ func parseCalibrationHandleText(tok *tokenGenerator) (calibrationHandleText, err
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("calibrationHandleText could not be parsed")
+		log.Error("calibrationHandleText could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("calibrationHandleText could not be parsed")
+		log.Error("calibrationHandleText could not be parsed", "err", err)
 	} else if !cht.textSet {
 		cht.text = tok.current()
 		cht.textSet = true
-		log.Info().Msg("calibrationHandleText text successfully parsed")
+		log.Debug("calibrationHandleText text successfully parsed")
 	}
 	return cht, err
 }

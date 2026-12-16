@@ -17,19 +17,19 @@ func parseRightShift(tok *tokenGenerator) (RightShift, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("rightShift could not be parsed")
+		log.Error("rightShift could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("rightShift could not be parsed")
+		log.Error("rightShift could not be parsed", "err", err)
 	} else if !rs.bitcountSet {
 		var buf uint64
 		buf, err = strconv.ParseUint(tok.current(), 10, 32)
 		if err != nil {
-			log.Err(err).Msg("rightShift bitcount could not be parsed")
+			log.Error("rightShift bitcount could not be parsed", "err", err)
 		}
 		rs.bitcount = uint32(buf)
 		rs.bitcountSet = true
-		log.Info().Msg("rightShift bitcount successfully parsed")
+		log.Debug("rightShift bitcount successfully parsed")
 	}
 	return rs, err
 }

@@ -12,7 +12,7 @@ func parseReadWrite(tok *tokenGenerator) (readWriteKeyword, error) {
 	if !rw.valueSet {
 		rw.value = true
 		rw.valueSet = true
-		log.Info().Msg("readWrite value successfully parsed")
+		log.Debug("readWrite value successfully parsed")
 	}
 	return rw, err
 }

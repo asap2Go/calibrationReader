@@ -16,17 +16,17 @@ func parseVarNaming(tok *tokenGenerator) (varNaming, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("varNaming could not be parsed")
+		log.Error("varNaming could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("varNaming could not be parsed")
+		log.Error("varNaming could not be parsed", "err", err)
 	} else if !vn.tagSet {
 		vn.tag, err = parseTagEnum(tok)
 		if err != nil {
-			log.Err(err).Msg("varNaming tag could not be parsed")
+			log.Error("varNaming tag could not be parsed", "err", err)
 		}
 		vn.tagSet = true
-		log.Info().Msg("varNaming tag successfully parsed")
+		log.Debug("varNaming tag successfully parsed")
 	}
 	return vn, err
 }

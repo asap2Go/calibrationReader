@@ -2,17 +2,17 @@ package a2l
 
 import (
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
-	"strings"
+	"sync"
 	"testing"
 	"time"
-
-	"github.com/rs/zerolog"
 )
 
 func TestParseFromFile(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	a2lPath := "../testing/ASAP2_Demo_V171_allKeywords_noBOM.a2l"
 	startTime := time.Now()
 	a, err := ParseFromFile(a2lPath)
@@ -21,13 +21,13 @@ func TestParseFromFile(t *testing.T) {
 	}
 	endTime := time.Now()
 	elapsed := endTime.Sub(startTime)
-	log.Info().Str("project name", a.Project.Name).Msg("finished parsing:")
-	log.Info().Msg("time for parsing a2l test file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
+	log.Debug("finished parsing:", "project name", a.Project.Name)
+	log.Debug("time for parsing a2l test file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
 }
 
 func TestMapify(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	a2lPath := "../testing/ASAP2_Demo_V171_allKeywords_noBOM.a2l"
 	a, err := ParseFromFile(a2lPath)
 	if err != nil {
@@ -41,48 +41,52 @@ func TestMapify(t *testing.T) {
 	endTime := time.Now()
 	elapsed := endTime.Sub(startTime)
 
-	log.Info().Str("project name", a.Project.Name).Msg("finished parsing:")
-	log.Info().Msg("time for parsing a2l test file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
+	log.Debug("finished parsing:", "project name", a.Project.Name)
+	log.Debug("time for parsing a2l test file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
 }
 
 func BenchmarkParseFromFile(b *testing.B) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		a2lPath := "../testing/ASAP2_Demo_V171_allKeywords_noBOM.a2l"
 		startTime := time.Now()
 		a, err := ParseFromFile(a2lPath)
 		if err != nil {
-			log.Err(err).Msg("failed parsing with error:")
+			log.Error("failed parsing with error:", "err", err)
 		}
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
-		log.Info().Str("project name", a.Project.Name).Msg("finished parsing:")
-		log.Warn().Msg("time for parsing a2l bench file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
+		log.Debug("finished parsing:", "project name", a.Project.Name)
+		log.Warn("time for parsing a2l bench file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
 	}
 }
 
-// configureLogger adds a file logger, resets previous log file and does some formatting
+// testLogLevel is the level from which configureLogger lets the package
+// log. The tests set it; what the parsers report about every keyword is at
+// debug level.
+var testLogLevel = new(slog.LevelVar)
+
+var testLog struct {
+	once sync.Once
+	err  error
+}
+
+// configureLogger lets the package log to the file a2l_test.log and to stdout,
+// with the time and the place in the source. The file is created anew by
+// the first call of a test run.
 func configureLogger() error {
-	var err error
-	var file *os.File
-	file, err = os.Create("a2l_test.log")
-	if err != nil {
-		log.Error().Err(err).Msg("could not create calibration reader log-file")
-		return err
-	}
-	fileWriter := zerolog.ConsoleWriter{Out: file, NoColor: true, TimeFormat: time.StampMicro}
-	consoleWriter := zerolog.ConsoleWriter{Out: os.Stdout, TimeFormat: time.StampMicro}
-	consoleWriter.FormatLevel = func(i interface{}) string {
-		return strings.ToUpper(fmt.Sprintf("| %s |", i))
-	}
-	fileWriter.FormatLevel = func(i interface{}) string {
-		return strings.ToUpper(fmt.Sprintf("| %s |", i))
-	}
-	zerolog.TimeFieldFormat = zerolog.TimeFormatUnixMicro
-	log = zerolog.New(zerolog.MultiLevelWriter(fileWriter, consoleWriter)).With().Timestamp().Caller().Logger()
-	return nil
+	testLog.once.Do(func() {
+		file, err := os.Create("a2l_test.log")
+		if err != nil {
+			testLog.err = err
+			return
+		}
+		options := &slog.HandlerOptions{Level: testLogLevel, AddSource: true}
+		log = slog.New(slog.NewTextHandler(io.MultiWriter(file, os.Stdout), options))
+	})
+	return testLog.err
 }
 
 // The tokens are package variables, so files given from several goroutines

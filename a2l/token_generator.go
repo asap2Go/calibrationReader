@@ -123,10 +123,10 @@ func buildTokenGenerator(str string, cleaned bool) (tokenGenerator, error) {
 	and minimal benefit due to overhead of detecting module borders and parser coordination / channel creation.*/
 	if moduleCount > 1 {
 		useMultithreading = false
-		log.Info().Uint32("number of modules", moduleCount).Msg("multiple modules detected, parsing singlethreaded")
+		log.Debug("multiple modules detected, parsing singlethreaded", "number of modules", moduleCount)
 	} else {
 		useMultithreading = true
-		log.Info().Msg("only one module detected, parsing multithreaded")
+		log.Debug("only one module detected, parsing multithreaded")
 	}
 	return tg, nil
 }

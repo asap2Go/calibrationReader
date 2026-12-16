@@ -1,9 +1,8 @@
 package a2l
 
 import (
+	"log/slog"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 //create unit tests for the following functions: parseArPrototypeOf
@@ -13,7 +12,7 @@ import (
 
 func TestParseArPrototypeOf_Valid(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// valid annotation
 	tokenList = []string{arPrototypeOfToken, "Test Prototype of", "ApplicationSwComponentType", endArComponentToken}
 	tok := newTokenGenerator()
@@ -25,7 +24,7 @@ func TestParseArPrototypeOf_Valid(t *testing.T) {
 
 func TestParseArPrototypeOf_Empty(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// empty annotation
 	tokenList = []string{arPrototypeOfToken, emptyToken, endArComponentToken}
 	tok := newTokenGenerator()
@@ -37,7 +36,7 @@ func TestParseArPrototypeOf_Empty(t *testing.T) {
 
 func TestParseArPrototypeOf_UnexpectedKeyword(t *testing.T) {
 	configureLogger()
-	zerolog.SetGlobalLevel(zerolog.ErrorLevel)
+	testLogLevel.Set(slog.LevelError)
 	// invalid annotation
 	tokenList = []string{arPrototypeOfToken, beginA2mlToken, endArComponentToken}
 	tok := newTokenGenerator()

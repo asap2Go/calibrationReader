@@ -16,14 +16,14 @@ func parseCustomer(tok *tokenGenerator) (customer, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("customer could not be parsed")
+		log.Error("customer could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("customer could not be parsed")
+		log.Error("customer could not be parsed", "err", err)
 	} else if !c.customerSet {
 		c.customer = tok.current()
 		c.customerSet = true
-		log.Info().Msg("customer customer successfully parsed")
+		log.Debug("customer customer successfully parsed")
 	}
 	return c, err
 }

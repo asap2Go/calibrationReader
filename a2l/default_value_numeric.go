@@ -17,19 +17,19 @@ func parseDefaultValueNumeric(tok *tokenGenerator) (DefaultValueNumeric, error) 
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("defaultValueNumeric could not be parsed")
+		log.Error("defaultValueNumeric could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("defaultValueNumeric could not be parsed")
+		log.Error("defaultValueNumeric could not be parsed", "err", err)
 	} else if !dvn.DisplayValueSet {
 		var buf float64
 		buf, err = strconv.ParseFloat(tok.current(), 64)
 		if err != nil {
-			log.Err(err).Msg("attribute displayValue could not be parsed")
+			log.Error("attribute displayValue could not be parsed", "err", err)
 		}
 		dvn.DisplayValue = buf
 		dvn.DisplayValueSet = true
-		log.Info().Msg("defaultValueNumeric displayValue successfully parsed")
+		log.Debug("defaultValueNumeric displayValue successfully parsed")
 	}
 	return dvn, err
 }

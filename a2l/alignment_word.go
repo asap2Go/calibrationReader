@@ -21,19 +21,19 @@ func parseAlignmentWord(tok *tokenGenerator) (alignmentWord, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("alignmentWord could not be parsed")
+		log.Error("alignmentWord could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("alignmentWord could not be parsed")
+		log.Error("alignmentWord could not be parsed", "err", err)
 	} else if !aw.AlignmentBorderSet {
 		var buf uint64
 		buf, err = strconv.ParseUint(tok.current(), 10, 16)
 		if err != nil {
-			log.Err(err).Msg("alignmentWord alignmentBorder could not be parsed")
+			log.Error("alignmentWord alignmentBorder could not be parsed", "err", err)
 		}
 		aw.AlignmentBorder = uint16(buf)
 		aw.AlignmentBorderSet = true
-		log.Info().Msg("alignmentWord alignmentBorder successfully parsed")
+		log.Debug("alignmentWord alignmentBorder successfully parsed")
 	}
 	return aw, err
 }

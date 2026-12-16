@@ -2,10 +2,9 @@ package a2l
 
 import (
 	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 // A description file that lacks a parameter its keyword requires is
@@ -67,8 +66,8 @@ func TestParallelParserKeepsSoundFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	SetLogger(zerolog.New(zerolog.SyncWriter(&out)).Level(zerolog.WarnLevel))
-	defer SetLogger(zerolog.Nop())
+	SetLogger(slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	defer SetLogger(nil)
 	SetParallelism(4)
 	defer SetParallelism(0)
 	if _, err := parseText(text, true); err != nil {

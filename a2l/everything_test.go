@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/rs/zerolog"
 )
 
 // everyParameter is a description file with the optional parameters
@@ -199,7 +197,7 @@ func TestNoValueIsLost(t *testing.T) {
 // parser fail on purpose, many times.
 func silent(t testing.TB) {
 	old := log
-	SetLogger(zerolog.Nop())
+	SetLogger(nil)
 	t.Cleanup(func() { SetLogger(old) })
 }
 

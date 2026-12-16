@@ -16,14 +16,14 @@ func parsePhysUnit(tok *tokenGenerator) (physUnit, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("physUnit could not be parsed")
+		log.Error("physUnit could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("physUnit could not be parsed")
+		log.Error("physUnit could not be parsed", "err", err)
 	} else if !pu.unitSet {
 		pu.unit = tok.current()
 		pu.unitSet = true
-		log.Info().Msg("physUnit unit successfully parsed")
+		log.Debug("physUnit unit successfully parsed")
 	}
 	return pu, err
 }

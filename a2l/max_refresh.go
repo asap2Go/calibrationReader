@@ -21,32 +21,32 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("maxRefresh could not be parsed")
+			log.Error("maxRefresh could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("maxRefresh could not be parsed")
+			log.Error("maxRefresh could not be parsed", "err", err)
 			break forLoop
 		} else if !mr.scalingUnitSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("maxRefresh scalingUnit could not be parsed")
+				log.Error("maxRefresh scalingUnit could not be parsed", "err", err)
 				break forLoop
 			}
 			mr.scalingUnit = uint16(buf)
 			mr.scalingUnitSet = true
-			log.Info().Msg("maxRefresh scalingUnit successfully parsed")
+			log.Debug("maxRefresh scalingUnit successfully parsed")
 		} else if !mr.rateSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 32)
 			if err != nil {
-				log.Err(err).Msg("maxRefresh rate could not be parsed")
+				log.Error("maxRefresh rate could not be parsed", "err", err)
 				break forLoop
 			}
 			mr.rate = uint32(buf)
 			mr.rateSet = true
-			log.Info().Msg("maxRefresh rate successfully parsed")
+			log.Debug("maxRefresh rate successfully parsed")
 			break forLoop
 		}
 	}

@@ -21,19 +21,19 @@ func parseAlignmentFloat64Ieee(tok *tokenGenerator) (alignmentFloat64Ieee, error
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("alignmentFloat64Ieee could not be parsed")
+		log.Error("alignmentFloat64Ieee could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("alignmentFloat64Ieee could not be parsed")
+		log.Error("alignmentFloat64Ieee could not be parsed", "err", err)
 	} else if !af64.AlignmentBorderSet {
 		var buf uint64
 		buf, err = strconv.ParseUint(tok.current(), 10, 16)
 		if err != nil {
-			log.Err(err).Msg("alignmentFloat64Ieee alignmentBorder could not be parsed")
+			log.Error("alignmentFloat64Ieee alignmentBorder could not be parsed", "err", err)
 		}
 		af64.AlignmentBorder = uint16(buf)
 		af64.AlignmentBorderSet = true
-		log.Info().Msg("alignmentFloat64Ieee alignmentBorder successfully parsed")
+		log.Debug("alignmentFloat64Ieee alignmentBorder successfully parsed")
 	}
 	return af64, err
 }

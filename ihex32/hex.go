@@ -30,8 +30,8 @@ func parseHex(lines []string) (*memory.Image, error) {
 func readFileToString(filepath string) (string, error) {
 	bytesString, err := fastio.ReadFile(filepath)
 	if err != nil {
+		log.Error("could not read file", "path", filepath, "err", err)
 		err = errors.New("could not read file")
-		log.Err(err).Str("path", filepath)
 	}
 	//view the bytes as string without copying the whole file
 	return bytesToString(bytesString), err
@@ -50,12 +50,12 @@ func bytesToString(b []byte) string {
 func ParseFromFile(filepath string) (*memory.Image, error) {
 	text, err := readFileToString(filepath)
 	if err != nil {
-		log.Err(err).Msg("hex test-file could not be read")
+		log.Error("hex test-file could not be read", "err", err)
 		return nil, err
 	}
 	h, err := decodeText(text)
 	if err != nil {
-		log.Err(err).Msg("failed parsing with error")
+		log.Error("failed parsing with error", "err", err)
 		return h, err
 	}
 	return h, nil
@@ -68,7 +68,7 @@ func ParseFromFile(filepath string) (*memory.Image, error) {
 func HexToByteSlice(hexVal string) ([]byte, error) {
 	decoded, err := hex.DecodeString(hexVal)
 	if err != nil {
-		log.Err(err).Str("text", hexVal).Msg("no hexadecimal digits")
+		log.Error("no hexadecimal digits", "err", err, "text", hexVal)
 	}
 	return decoded, err
 }

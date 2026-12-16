@@ -21,37 +21,37 @@ forLoop:
 		case projectNoToken:
 			h.projectNo, err = parseProjectNo(tok)
 			if err != nil {
-				log.Err(err).Msg("header projectNo could not be parsed")
+				log.Error("header projectNo could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("header projectNo successfully parsed")
+			log.Debug("header projectNo successfully parsed")
 		case versionToken:
 			h.version, err = parseVersion(tok)
 			if err != nil {
-				log.Err(err).Msg("header version could not be parsed")
+				log.Error("header version could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("header version successfully parsed")
+			log.Debug("header version successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("header could not be parsed: unexpected end of file")
+				log.Error("header could not be parsed: unexpected end of file", "err", err)
 				break forLoop
 			} else if tok.current() == endHeaderToken {
 				if !h.commentSet {
 					err = missing(endHeaderToken, h.comment, required{"Comment", h.commentSet})
-					log.Err(err).Msg("header could not be parsed: unexpected end of file")
+					log.Error("header could not be parsed: unexpected end of file", "err", err)
 					break forLoop
 				}
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("header could not be parsed")
+				log.Error("header could not be parsed", "err", err)
 				break forLoop
 			} else if !h.commentSet {
 				h.comment = tok.current()
 				h.commentSet = true
-				log.Info().Msg("header comment successfully parsed")
+				log.Debug("header comment successfully parsed")
 			}
 		}
 	}

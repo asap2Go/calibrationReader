@@ -16,14 +16,14 @@ func parseDisplayIdentifier(tok *tokenGenerator) (DisplayIdentifier, error) {
 	tok.next()
 	if tok.current() == emptyToken {
 		err = errors.New("unexpected end of file")
-		log.Err(err).Msg("displayIdentifier could not be parsed")
+		log.Error("displayIdentifier could not be parsed", "err", err)
 	} else if isKeyword(tok.current()) {
 		err = errors.New("unexpected token " + tok.current())
-		log.Err(err).Msg("displayIdentifier could not be parsed")
+		log.Error("displayIdentifier could not be parsed", "err", err)
 	} else if !di.displayNameSet {
 		di.displayName = tok.current()
 		di.displayNameSet = true
-		log.Info().Msg("displayIdentifier displayName successfully parsed")
+		log.Debug("displayIdentifier displayName successfully parsed")
 	}
 	return di, err
 }

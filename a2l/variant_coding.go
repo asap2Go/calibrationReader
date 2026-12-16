@@ -24,55 +24,55 @@ forLoop:
 			var buf varCharacteristic
 			buf, err = parseVarCharacteristic(tok)
 			if err != nil {
-				log.Err(err).Msg("variantCoding varCharacteristic could not be parsed")
+				log.Error("variantCoding varCharacteristic could not be parsed", "err", err)
 				break forLoop
 			}
 			vc.varCharacteristic = append(vc.varCharacteristic, buf)
-			log.Info().Msg("variantCoding varCharacteristic successfully parsed")
+			log.Debug("variantCoding varCharacteristic successfully parsed")
 		case beginVarCriterionToken:
 			var buf varCriterion
 			buf, err = parseVarCriterion(tok)
 			if err != nil {
-				log.Err(err).Msg("variantCoding varCriterion could not be parsed")
+				log.Error("variantCoding varCriterion could not be parsed", "err", err)
 				break forLoop
 			}
 			vc.varCriterion = append(vc.varCriterion, buf)
-			log.Info().Msg("variantCoding varCriterion successfully parsed")
+			log.Debug("variantCoding varCriterion successfully parsed")
 		case beginVarForbiddenCombToken:
 			var buf varForbiddenComb
 			buf, err = parseVarForbiddenComb(tok)
 			if err != nil {
-				log.Err(err).Msg("variantCoding varForbiddenComb could not be parsed")
+				log.Error("variantCoding varForbiddenComb could not be parsed", "err", err)
 				break forLoop
 			}
 			vc.varForbiddenComb = append(vc.varForbiddenComb, buf)
-			log.Info().Msg("variantCoding varForbiddenComb successfully parsed")
+			log.Debug("variantCoding varForbiddenComb successfully parsed")
 		case varNamingToken:
 			vc.varNaming, err = parseVarNaming(tok)
 			if err != nil {
-				log.Err(err).Msg("variantCoding varNaming could not be parsed")
+				log.Error("variantCoding varNaming could not be parsed", "err", err)
 				break forLoop
 			}
-			log.Info().Msg("variantCoding varNaming successfully parsed")
+			log.Debug("variantCoding varNaming successfully parsed")
 		default:
 			if tok.current() == emptyToken {
 				err = errors.New("unexpected end of file")
-				log.Err(err).Msg("variantCoding could not be parsed")
+				log.Error("variantCoding could not be parsed", "err", err)
 				break forLoop
 			} else if tok.current() == endVariantCodingToken {
 				break forLoop
 			} else if isKeyword(tok.current()) {
 				err = errors.New("unexpected token " + tok.current())
-				log.Err(err).Msg("variantCoding could not be parsed")
+				log.Error("variantCoding could not be parsed", "err", err)
 				break forLoop
 			} else if !vc.varSeparatorSet {
 				vc.varSeparator, err = parseVarSeparator(tok)
 				if err != nil {
-					log.Err(err).Msg("variantCoding varSeparator could not be parsed")
+					log.Error("variantCoding varSeparator could not be parsed", "err", err)
 					break forLoop
 				}
 				vc.varSeparatorSet = true
-				log.Info().Msg("variantCoding varSeparator successfully parsed")
+				log.Debug("variantCoding varSeparator successfully parsed")
 			}
 		}
 	}

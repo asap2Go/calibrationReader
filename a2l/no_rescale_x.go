@@ -22,30 +22,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("noRescalex could not be parsed")
+			log.Error("noRescalex could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("noRescaleX could not be parsed")
+			log.Error("noRescaleX could not be parsed", "err", err)
 			break forLoop
 		} else if !nrx.PositionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("noRescalex position could not be parsed")
+				log.Error("noRescalex position could not be parsed", "err", err)
 				break forLoop
 			}
 			nrx.Position = uint16(buf)
 			nrx.PositionSet = true
-			log.Info().Msg("noRescalex position successfully parsed")
+			log.Debug("noRescalex position successfully parsed")
 		} else if !nrx.DatatypeSet {
 			nrx.Datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("noRescalex datatype could not be parsed")
+				log.Error("noRescalex datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			nrx.DatatypeSet = true
-			log.Info().Msg("noRescalex datatype successfully parsed")
+			log.Debug("noRescalex datatype successfully parsed")
 			break forLoop
 		}
 	}

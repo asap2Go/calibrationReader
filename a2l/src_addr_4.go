@@ -22,30 +22,30 @@ forLoop:
 		tok.next()
 		if tok.current() == emptyToken {
 			err = errors.New("unexpected end of file")
-			log.Err(err).Msg("srcAddr4 could not be parsed")
+			log.Error("srcAddr4 could not be parsed", "err", err)
 			break forLoop
 		} else if isKeyword(tok.current()) {
 			err = errors.New("unexpected token " + tok.current())
-			log.Err(err).Msg("srcAddr4 could not be parsed")
+			log.Error("srcAddr4 could not be parsed", "err", err)
 			break forLoop
 		} else if !sa4.positionSet {
 			var buf uint64
 			buf, err = strconv.ParseUint(tok.current(), 10, 16)
 			if err != nil {
-				log.Err(err).Msg("srcAddr4 position could not be parsed")
+				log.Error("srcAddr4 position could not be parsed", "err", err)
 				break forLoop
 			}
 			sa4.position = uint16(buf)
 			sa4.positionSet = true
-			log.Info().Msg("srcAddr4 position successfully parsed")
+			log.Debug("srcAddr4 position successfully parsed")
 		} else if !sa4.datatypeSet {
 			sa4.datatype, err = parseDataTypeEnum(tok)
 			if err != nil {
-				log.Err(err).Msg("srcAddr4 datatype could not be parsed")
+				log.Error("srcAddr4 datatype could not be parsed", "err", err)
 				break forLoop
 			}
 			sa4.datatypeSet = true
-			log.Info().Msg("srcAddr4 datatype successfully parsed")
+			log.Debug("srcAddr4 datatype successfully parsed")
 			break forLoop
 		}
 	}
