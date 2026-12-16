@@ -9,13 +9,14 @@ on:
 
 jobs:
 
-  # Every test of every package, with the race detector, on the three
-  # desktop systems.
+  # Every test of every package, with the race detector, on Linux and
+  # Windows. macOS is left out: its runners were too often not to be had,
+  # and a run that waits for one fails.
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-latest, windows-latest, macos-latest ]
+        os: [ ubuntu-latest, windows-latest ]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
