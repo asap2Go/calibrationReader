@@ -22,12 +22,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/asap2Go/calibrationReader/a2l"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
 
-	"github.com/asap2Go/calibrationReader/ihex32"
-	"github.com/asap2Go/calibrationReader/memory"
+	"github.com/asap2Go/calibrationReader/v2/ihex32"
+	"github.com/asap2Go/calibrationReader/v2/memory"
 
-	"github.com/asap2Go/calibrationReader/srec19"
+	"github.com/asap2Go/calibrationReader/v2/srec19"
 )
 
 // CalibrationData contains the parsed structs from the a2l as well as the byte data from the hex file

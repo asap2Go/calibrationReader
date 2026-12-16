@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	calibrationReader "github.com/asap2Go/calibrationReader"
-	"github.com/asap2Go/calibrationReader/a2l"
-	"github.com/asap2Go/calibrationReader/cdfx"
+	calibrationReader "github.com/asap2Go/calibrationReader/v2"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
+	"github.com/asap2Go/calibrationReader/v2/cdfx"
 	"log/slog"
 )
 

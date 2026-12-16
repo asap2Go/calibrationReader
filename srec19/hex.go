@@ -4,8 +4,8 @@ import (
 	"errors"
 	"unsafe"
 
-	"github.com/asap2Go/calibrationReader/internal/fastio"
-	"github.com/asap2Go/calibrationReader/memory"
+	"github.com/asap2Go/calibrationReader/v2/internal/fastio"
+	"github.com/asap2Go/calibrationReader/v2/memory"
 )
 
 var (

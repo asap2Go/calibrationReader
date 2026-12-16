@@ -12,8 +12,8 @@ import (
 	"sort"
 	"time"
 
-	cr "github.com/asap2Go/calibrationReader"
-	"github.com/asap2Go/calibrationReader/a2l"
+	cr "github.com/asap2Go/calibrationReader/v2"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
 	"log/slog"
 )
 

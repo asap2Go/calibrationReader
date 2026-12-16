@@ -3,7 +3,7 @@ package a2l
 import (
 	"log/slog"
 
-	"github.com/asap2Go/calibrationReader/internal/logging"
+	"github.com/asap2Go/calibrationReader/v2/internal/logging"
 )
 
 // log is the logger of this package. It discards everything until SetLogger

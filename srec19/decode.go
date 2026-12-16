@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/asap2Go/calibrationReader/memory"
+	"github.com/asap2Go/calibrationReader/v2/memory"
 )
 
 // nibble maps an ASCII hex digit to its value; 0xFF marks invalid characters.

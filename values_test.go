@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/asap2Go/calibrationReader/cdfx"
+	"github.com/asap2Go/calibrationReader/v2/cdfx"
 )
 
 // numbersAndTexts splits the values of a CDFX instance into the numbers and

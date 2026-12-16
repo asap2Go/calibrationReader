@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/asap2Go/calibrationReader/memory"
+	"github.com/asap2Go/calibrationReader/v2/memory"
 )
 
 // sound returns what is wrong with an image: every segment holds data and

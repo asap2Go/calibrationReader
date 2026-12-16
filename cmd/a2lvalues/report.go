@@ -5,8 +5,8 @@ import (
 	"math"
 	"regexp"
 
-	cr "github.com/asap2Go/calibrationReader"
-	"github.com/asap2Go/calibrationReader/a2l"
+	cr "github.com/asap2Go/calibrationReader/v2"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
 )
 
 // report is a compact quality summary of one A2L/data pair (flag -report).

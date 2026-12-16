@@ -1,4 +1,4 @@
-module github.com/asap2Go/calibrationReader
+module github.com/asap2Go/calibrationReader/v2
 
 go 1.21
 

@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/asap2Go/calibrationReader/a2l"
-	"github.com/asap2Go/calibrationReader/ihex32"
-	"github.com/asap2Go/calibrationReader/internal/logging"
-	"github.com/asap2Go/calibrationReader/srec19"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
+	"github.com/asap2Go/calibrationReader/v2/ihex32"
+	"github.com/asap2Go/calibrationReader/v2/internal/logging"
+	"github.com/asap2Go/calibrationReader/v2/srec19"
 )
 
 // log is the logger of this package. It discards everything until SetLogger

@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/asap2Go/calibrationReader/ihex32"
-	"github.com/asap2Go/calibrationReader/memory"
-	"github.com/asap2Go/calibrationReader/srec19"
+	"github.com/asap2Go/calibrationReader/v2/ihex32"
+	"github.com/asap2Go/calibrationReader/v2/memory"
+	"github.com/asap2Go/calibrationReader/v2/srec19"
 )
 
 // SaveData writes the memory image, including all changes made to it, as a

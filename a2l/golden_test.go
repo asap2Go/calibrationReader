@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/asap2Go/calibrationReader/a2l"
-	"github.com/asap2Go/calibrationReader/ihex32"
-	"github.com/asap2Go/calibrationReader/memory"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
+	"github.com/asap2Go/calibrationReader/v2/ihex32"
+	"github.com/asap2Go/calibrationReader/v2/memory"
 )
 
 // update rewrites the golden files instead of comparing with them:

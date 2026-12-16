@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/asap2Go/calibrationReader/a2l"
+	"github.com/asap2Go/calibrationReader/v2/a2l"
 )
 
 // bytesAt is a memory of a few bytes, by their address.
