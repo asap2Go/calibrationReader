@@ -6,8 +6,8 @@ import (
 	"strconv"
 )
 
-// transformer may represent a voluminous description.
-// Its purpose is to be e.g. an application note which explains the function of an identifier for the calibration engineer.
+// transformer is a TRANSFORMER: an algorithm in a library of the ECU
+// supplier that calculates objects from other objects, see TransformerInfo.
 type transformer struct {
 	name                  string
 	nameSet               bool

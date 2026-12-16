@@ -4,18 +4,15 @@ import (
 	"errors"
 )
 
-/*
-The BIT_OPERATION keyword can be used to perform operation on the masked out value.
-First BIT_MASK will be applied on measurement data, then LEFT_SHIFT / RIGHT_SHIFT is performed and last the SIGN_EXTEND is carried out.
-SIGN_EXTEND means that the sign bit (masked data’s leftmost bit) will be copied to all bit positions to the left of the sign bit.
-This results in a new datatype with the same signed value as the masked data.
-*/
+// bitOperation is BIT_OPERATION of a MEASUREMENT: after BIT_MASK the
+// value is shifted left or right and may have its sign extended.
 type bitOperation struct {
-	//Number of positions to left shift data, zeros will be shifted in from the right.
+	// leftShift is the number of bits to shift left.
 	leftShift LeftShift
-	//Number of positions to right shift data, zeros will be shifted in from the left.
+	// rightShift is the number of bits to shift right.
 	rightShift RightShift
-	//Gives a sign extension of sign bit for measurement data.
+	// signExtend copies the highest bit of the masked value to all bits above
+	// it, so that the value keeps its sign.
 	signExtend SignExtendKeyword
 }
 

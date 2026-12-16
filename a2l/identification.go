@@ -5,7 +5,8 @@ import (
 	"strconv"
 )
 
-// Identification defines an 'identifier' in an adjustable object.
+// Identification is IDENTIFICATION of a record layout: where the record
+// keeps an identifier of the object, and in which data type.
 type Identification struct {
 	Position    uint16
 	PositionSet bool

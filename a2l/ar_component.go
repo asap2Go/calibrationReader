@@ -4,26 +4,11 @@ import (
 	"errors"
 )
 
-/*
-This keyword shall be used if the function is derived from an AUTOSAR
-"SwComponentType" or "SwComponentPrototype" as a link into the AUTOSAR model,
-e.g. for referencing the documentation of the component.
-The "SwComponentType" shall appear as function to give a link to the documentation of
-the component type and as container for any existing shared parameters.
-The "SwComponentPrototype" shall appear as function to give a link to the documentation
-of the component instance and as container for any provided or received or local
-variables (MEASUREMENTs) and calibration parameters (CHARACTERISTICs). It shall
-reference it’s "SwComponentType" using the keyword AR_PROTOTYPE_OF .
-*/
+// arComponent is AR_COMPONENT of a FUNCTION: the function stands for an
+// AUTOSAR software component, a component type or a prototype of one.
 type arComponent struct {
-	/*Specifies the kind of "SwComponentType" in the
-	AUTOSAR system. The list of possible component types
-	can be found in the AUTOSAR standard “Software
-	Component Template”. Most common component types are:
-	“ApplicationSwComponentType”,
-	“ParameterSwComponentType”,
-	”NvBlockSwComponentType” and
-	“CompositionSwComponentType”.*/
+	// componentType is the kind of AUTOSAR software component, as AUTOSAR
+	// names it (ApplicationSwComponentType, ParameterSwComponentType, ...).
 	componentType    string
 	componentTypeSet bool
 	arPrototypeOf    arPrototypeOf

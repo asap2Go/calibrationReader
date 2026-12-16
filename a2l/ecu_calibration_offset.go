@@ -4,16 +4,9 @@ import (
 	"errors"
 )
 
-/*
-ECU_CALIBRATION_OFFSET is used to describe a fixed address offset when accessing
-characteristics in the control unit due to
--near pointers in calibration objects. Some record layouts include near pointers
-inside a calibration objects from which the calibration system has to compute the
-absolute values by adding the ECU_CALIBRATION_OFFSET (CDAMOS)
--variant coding. Some ECU projects include multiple data sets for different engine or
-vehicle projects served by one common ECU. By using the
-ECU_CALIBRATION_OFFSET, a selection for project base address can be made
-*/
+// ecuCalibrationOffset is ECU_CALIBRATION_OFFSET: an offset that is added
+// to addresses of calibration objects, for records that hold near pointers
+// and for ECUs that carry several data sets of which one is chosen.
 type ecuCalibrationOffset struct {
 	offset    string
 	offsetSet bool

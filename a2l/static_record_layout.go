@@ -1,18 +1,9 @@
 package a2l
 
-/*
-staticRecordLayoutKeyword states that
-for calibration objects with a dynamic number of axis points
-the calibration object does not compact or expand data
-when removing or inserting axis points.
-All record layout elements are stored at the same address
-as for the max. number of axis points specified at the calibration object -
-independent of the actual number of axis points.
-If the parameter STATIC_RECORD_LAYOUT is missing,
-the calibration objects referencing this record layout do compact / extend data when
-removing resp. inserting axis points and the addresses of the record layout elements
-depend on the actual number of axis points.
-*/
+// staticRecordLayoutKeyword is STATIC_RECORD_LAYOUT: every element of the
+// record stays where it is for the largest number of axis points, whatever
+// the actual number is. Without it the elements follow each other for the
+// actual number of points.
 type staticRecordLayoutKeyword struct {
 	value    bool
 	valueSet bool

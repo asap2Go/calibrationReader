@@ -5,11 +5,10 @@ import (
 	"strconv"
 )
 
-// alignmentWord is necessary because in complex objects (maps and axis) the alignment of a value may not coincide with the bitwidth of a value.
-// This keyword is used to define the alignment in the case of words.
+// alignmentWord is ALIGNMENT_WORD: inside a record, the address of a value of two bytes is a
+// multiple of AlignmentBorder, which need not be its own size.
 type alignmentWord struct {
-	//AlignmentBorder describes the border at which the value is aligned to, i.e.
-	//its memory address must be dividable by the value AlignmentBorder.
+	// AlignmentBorder is the number the address is a multiple of.
 	AlignmentBorder    uint16
 	AlignmentBorderSet bool
 }

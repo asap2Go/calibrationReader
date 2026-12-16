@@ -37,27 +37,27 @@ type DataTypeEnum string
 
 const (
 	undefinedDatatype DataTypeEnum = emptyToken
-	//UBYTE is defined as an unsigned 8 bit integer
+	// UBYTE is an unsigned 8 bit integer.
 	UBYTE DataTypeEnum = ubyteToken
-	//SBYTE is defined as an unsigned 8 bit integer
+	// SBYTE is a signed 8 bit integer.
 	SBYTE DataTypeEnum = sbyteToken
-	//UWORD seems to be statically defined as a 32 bit unsigned integer
+	// UWORD is an unsigned 16 bit integer.
 	UWORD DataTypeEnum = uwordToken
-	//SWORD seems to be statically defined as a 32 bit signed integer
+	// SWORD is a signed 16 bit integer.
 	SWORD DataTypeEnum = swordToken
-	//ULONG is defined as a 64 bit unsigned integer
+	// ULONG is an unsigned 32 bit integer.
 	ULONG DataTypeEnum = ulongToken
-	//SLONG is defined as a 64 bit signed integer
+	// SLONG is a signed 32 bit integer.
 	SLONG DataTypeEnum = slongToken
-	//AUint64 is defined as a 64 bit unsigned integer
+	// AUint64 (A_UINT64) is an unsigned 64 bit integer.
 	AUint64 DataTypeEnum = aUint64Token
-	//AInt64 is defined as a 64 bit signed integer
+	// AInt64 (A_INT64) is a signed 64 bit integer.
 	AInt64 DataTypeEnum = aInt64Token
-	//Float16Ieee is a standard 16 bit float
+	// Float16Ieee is a 16 bit floating point number of IEEE 754.
 	Float16Ieee DataTypeEnum = float16IeeeToken
-	//Float32Ieee is a standard 32 bit float
+	// Float32Ieee is a 32 bit floating point number of IEEE 754.
 	Float32Ieee DataTypeEnum = float32IeeeToken
-	//Float64Ieee is a standard 64 bit float
+	// Float64Ieee is a 64 bit floating point number of IEEE 754.
 	Float64Ieee DataTypeEnum = float64IeeeToken
 )
 
@@ -236,7 +236,8 @@ func parseDataSizeEnum(tok *tokenGenerator) (DataSizeEnum, error) {
 	return d, err
 }
 
-// AddrTypeEnum defines which address width is necessary.
+// AddrTypeEnum says whether memory holds a value itself (DIRECT) or a
+// pointer to it, and how wide the pointer is.
 type AddrTypeEnum string
 
 const (
@@ -245,10 +246,8 @@ const (
 	PWORD             AddrTypeEnum = pwordToken
 	PLONG             AddrTypeEnum = plongToken
 	PLONGLONG         AddrTypeEnum = plonLongToken
-	/*DIRECT: If an adjustable or measurable object is defined with indirect addressing
-	(ADDRESS_TYPE is not DIRECT) and if the used interface does not support indirect
-	addressing, it is the responsibility of the MC-System to dereference the object’s
-	address before accessing the data or configuring measurement lists.*/
+	// DIRECT: the address is that of the value itself. PBYTE, PWORD, PLONG and
+	// PLONGLONG: it holds a pointer of 1, 2, 4 or 8 bytes to the value.
 	DIRECT AddrTypeEnum = directToken
 )
 
@@ -351,26 +350,17 @@ type attributeEnum string
 
 const (
 	undefinedAttribute attributeEnum = emptyToken
-	/*curveAxis type uses a separate CURVE CHARACTERISTIC to rescale the axis.
-	The referenced CURVE is used to	lookup an axis index, and the index value is
-	used by the controller to determine the	operating point in the CURVE or MAP.*/
+	// curveAxis: the axis points are the values of another CURVE
+	// (CURVE_AXIS_REF).
 	curveAxis attributeEnum = curveAxisToken
-	/*comAxis: Group axis points or description of the axis
-	points for deposit. For this variant of the	axis points the axis point values are
-	separated from the table values of the curve or map in the emulation memory and
-	must be described by a special AXIS_PTS	data record.
-	The reference to this record occurs with the keyword 'AXIS_PTS_REF'.*/
+	// comAxis: the axis points are stored in an AXIS_PTS object of their own
+	// (AXIS_PTS_REF) that several objects may share.
 	comAxis attributeEnum = comAxisToken
-	/*fixAxis is a curve or a map with virtual axis
-	points that are not deposited at EPROM.
-	The axis points can be calculated from parameters defined with keywords:
-	FIX_AXIS_PAR, FIX_AXIS_PAR_DIST	and FIX_AXIS_PAR_LIST.
-	The axis points	cannot be modified.*/
+	// fixAxis: the axis points are not stored; FIX_AXIS_PAR, FIX_AXIS_PAR_DIST
+	// or FIX_AXIS_PAR_LIST give them, and they cannot be changed.
 	fixAxis attributeEnum = fixAxisToken
-	/*Rescale axis. For this variant of the axis
-	points the axis point values are separated from the table values of the curve or map in
-	the emulation memory and must be described by a special AXIS_PTS data
-	record. The reference to this record occurs	with the keyword 'AXIS_PTS_REF'.*/
+	// resAxis: a rescale axis, stored in an AXIS_PTS object with
+	// AXIS_RESCALE_X (AXIS_PTS_REF).
 	resAxis attributeEnum = resAxisToken
 	stdAxis attributeEnum = stdAxisToken
 	INTERN  attributeEnum = internToken
@@ -488,33 +478,20 @@ type conversionTypeEnum string
 
 const (
 	undefinedConversionType conversionTypeEnum = emptyToken
-	//Identical defines a OneToOne conversion from hex to decimal
+	// Identical: the physical value is the internal value.
 	Identical conversionTypeEnum = identicalToken
 	Form      conversionTypeEnum = formToken
-	/*Linear function of the following type:
-	f(x)=ax + b
-	for which:
-	PHYS=f(INT)
-	The coefficients a and b have to be
-	specified by the COEFFS_LINEAR
-	keyword.*/
+	// Linear: phys = a*internal + b, with a and b from COEFFS_LINEAR.
 	Linear conversionTypeEnum = linearToken
-	/*RatFunc is a fractional rational function of the following type:
-	f(x)=(axx + bx + c)/(dxx + ex + f)
-	for which:
-	INT = f(PHYS)
-	Coefficients a, b, c, d, e, f have to be specified by the COEFFS keyword.
-	Note: For linear functions, use the	ConversionType LINEAR,
-	for ident functions the ConversionType IDENT.
-	For non linear functions it	must be possible to invert the formula within the limits of the
-	AXIS_PTS, CHARACTERISTIC or	MEASUREMENT where it is used.
-	Otherwise use the ConversionType FORM.*/
+	// RatFunc: a quotient of two polynomials of second degree with the six
+	// coefficients of COEFFS. It gives the internal value for a physical one;
+	// the reader inverts it to get physical values.
 	RatFunc conversionTypeEnum = ratFuncToken
-	//TabIntp defines a table with interpolation
+	// TabIntp: a table of value pairs, interpolated between them.
 	TabIntp conversionTypeEnum = tabIntpToken
-	//TabIntp defines a table withOut interpolation
+	// TabNointp: a table of value pairs, without interpolation.
 	TabNointp conversionTypeEnum = tabNointpToken
-	//Tab Verb is a table to convert numeric values into strings. e.g.: 1 -> "True"
+	// TabVerb: a table that gives a text for an internal value, 1 -> "True".
 	TabVerb conversionTypeEnum = tabVerbToken
 )
 
@@ -546,50 +523,23 @@ type indexModeEnum string
 
 const (
 	undefinedIndexMode indexModeEnum = emptyToken
-	/* curves which share a common axis are deposited in columns;
-	each row of memory contains values for all the shared axis curves
-	at a given axis breakpoint.
-	Required in order to represent characteristics which correspond to
-	arrays of structures in ECU program code.*/
+	// AlternateCurves: the curves on one common axis are stored together,
+	// one row per axis point with the value of every curve, as an array of
+	// structures of the ECU program.
 	AlternateCurves indexModeEnum = alternateCurvesToken
-	/*AlternateWithX defines that values of a map are
-	stored in columns and the columns of table values alternate with the
-	respective X-coordinates. A map of format
-	 9 8 7
-	[0 1 2
-	 3 4 5
-	 6 7 8]
-	could be stored within the hex file as an array of format
-	[9,0,3,6,8,1,4,7,7,2,5,8]
-	The order of axis points and table values can be defined differently
-	by the position statement in the FNC_VALUE
-	In case of a curve the values of x-Axis and values alternate.*/
+	// AlternateWithX: a map is stored column by column, each column after its X
+	// axis point; the map [0 1 2; 3 4 5; 6 7 8] with the X axis 9 8 7 as
+	// 9 0 3 6 8 1 4 7 7 2 5 8. For a curve the points and values alternate.
+	// The positions in the record layout can put the values first.
 	AlternateWithX indexModeEnum = alternateWithXToken
-	/*AlternateWithY defines that values of a map are
-	deposited in rows, the rows of table values alternate with the
-	respective Y-coordinates. A map of format
-	9 [0 1 2
-	8  3 4 5
-	7  6 7 8]
-	could be within the hex file as an array of format
-	[9,0,1,2,8,3,4,5,7,6,7,8]
-	The order of axis points and table values can be defined differently
-	by the position statement in the FNC_VALUE
-	Only applicable to maps*/
+	// AlternateWithY: a map is stored row by row, each row after its Y axis
+	// point; the map above with the Y axis 9 8 7 as 9 0 1 2 8 3 4 5 7 6 7 8.
 	AlternateWithY indexModeEnum = alternateWithYToken
-	/*Column Direction defines that values of a map
-	[0 1 2
-	 3 4 5
-	 6 7 8]
-	are stored within the hex file as an array of format
-	[0,3,6,1,4,7,2,5,8]	*/
+	// ColumnDir: a map is stored column by column, [0 1 2; 3 4 5; 6 7 8] as
+	// 0 3 6 1 4 7 2 5 8.
 	ColumnDir indexModeEnum = columnDirToken
-	/*Row Direction defines that values of a map
-	[0 1 2
-	 3 4 5
-	 6 7 8]
-	are stored within the hex file as an array of format
-	[0,1,2,3,4,5,6,7,8]	*/
+	// RowDir: a map is stored row by row, [0 1 2; 3 4 5; 6 7 8] as
+	// 0 1 2 3 4 5 6 7 8.
 	RowDir indexModeEnum = rowDirToken
 )
 

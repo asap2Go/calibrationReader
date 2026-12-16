@@ -4,8 +4,8 @@ import (
 	"errors"
 )
 
-// annotation may represent a voluminous description.
-// Its purpose is to be e.g. an application note which explains the function of an identifier for the calibration engineer.
+// annotation is an ANNOTATION: a note on an object for the people who
+// work with it, with a label, an origin and a text.
 type annotation struct {
 	annotationLabel  annotationLabel
 	annotationOrigin annotationOrigin

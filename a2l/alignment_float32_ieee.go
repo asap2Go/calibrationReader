@@ -5,11 +5,10 @@ import (
 	"strconv"
 )
 
-// alignmentFloat32Ieee is necessary because in complex objects (maps and axis) the alignment of a value may not coincide with the bitwidth of a value.
-// This keyword is used to define the alignment in the case of 32bit floats.
+// alignmentFloat32Ieee is ALIGNMENT_FLOAT32_IEEE: inside a record, the address of a 32 bit floating point value is a
+// multiple of AlignmentBorder, which need not be its own size.
 type alignmentFloat32Ieee struct {
-	//AlignmentBorder describes the border at which the value is aligned to, i.e.
-	//its memory address must be dividable by the value AlignmentBorder.
+	// AlignmentBorder is the number the address is a multiple of.
 	AlignmentBorder    uint16
 	AlignmentBorderSet bool
 }

@@ -4,8 +4,8 @@ import (
 	"errors"
 )
 
-// annotationText may represent a multi-line ASCII description text (voluminous description).
-// Its purpose is to be an application note which explains the function of an identifier for the calibration engineer.
+// annotationText is the ANNOTATION_TEXT of an annotation: its text, one
+// string per line.
 type annotationText struct {
 	annotationText    string
 	annotationTextSet bool

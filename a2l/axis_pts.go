@@ -5,16 +5,12 @@ import (
 	"strconv"
 )
 
-/*
-AXIS_PTS and AXIS_DESCR define the same parameters.
-Which parameters are dominate is described at AXIS_DESCR.
-*/
+// axisPts is an AXIS_PTS: the points of an axis that are stored as an
+// object of their own. AXIS_DESCR has the same parameters for an axis
+// inside an object.
 type axisPts struct {
-	/*The name has to be unique within all measure and adjustable objects of the MODULE,
-	i.e. there must	not be another AXIS_PTS, MEASUREMENT, CHARACTERISTIC, BLOB or INSTANCE object
-	with an equal identifier in the same MODULE. Furthermore it is not allowed to have a structure
-	component with equal name in the MODULE. (Rules for building the full identifiers of structure
-	components: see at INSTANCE).*/
+	// name identifies the object; no other measurement or calibration object
+	// of the module may have it.
 	name              string
 	nameSet           bool
 	longIdentifier    string
@@ -22,23 +18,18 @@ type axisPts struct {
 	//address of the adjustable object in the emulation memory
 	address    string //uint32
 	addressSet bool
-	/*inputQuantity references the data record for description of the input	quantity (see MEASUREMENT).
-	If there is no input quantity assigned, parameter 'InputQuantity' should be set to "NO_INPUT_QUANTITY"
-	(measurement and calibration systems must be capable to treat this case).*/
+	// inputQuantity is the MEASUREMENT the ECU looks the axis up with, or
+	// NO_INPUT_QUANTITY.
 	inputQuantity    string
 	inputQuantitySet bool
 	//reference to the relevant data record for description of the record layout (see RECORD_LAYOUT)
 	depositIdent    string
 	depositIdentSet bool
-	/*Maximum difference of physical value recommended for parameter change within one calibration step.
-	If the difference in change exceeds this value, control	algorithms might fail.
-	The value 0 describes that there is	no limit.*/
+	// maxDiff is the largest change of the physical value one step of
+	// calibration should make; 0 for no limit.
 	maxDiff    float64
 	maxDiffSet bool
-	/*Reference to the relevant record of the description of the conversion method (see COMPU_METHOD).
-	If there is no conversion method, as in the case of CURVE_AXIS,
-	the parameter ‘Conversion’ should be set to "NO_COMPU_METHOD"
-	(measurement and calibration systems must be able to handle this case).*/
+	// conversion is the COMPU_METHOD of the axis points, or NO_COMPU_METHOD.
 	conversion    string
 	conversionSet bool
 	//maximum number of axis points

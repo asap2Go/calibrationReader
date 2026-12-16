@@ -5,12 +5,9 @@ import (
 	"strconv"
 )
 
-/*
-asap2Version upgrade number will be incremented if additional functionality is implemented to ASAM MCD-2 MC standard
-which has no effect on existing applications (compatible modifications).
-The version number will be incremented in case if incompatible modifications.
-The ASAP2_VERSION keyword is mandatory and expected before the keyword PROJECT.
-*/
+// asap2Version is ASAP2_VERSION: the version of the standard the file
+// follows, as version and upgrade number (1 71 for 1.7.1). Every file
+// starts with it.
 type asap2Version struct {
 	versionNo    uint16
 	versionNoSet bool

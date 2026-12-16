@@ -5,8 +5,8 @@ import (
 	"strconv"
 )
 
-// Specification of a binary blob object which has no further semantic interpretation in the MCD system.
-// It is just an array of bytes without a conversion method or special record layout.
+// blob is a BLOB: bytes at an address without a conversion or a record
+// layout.
 type blob struct {
 	name                string
 	nameSet             bool

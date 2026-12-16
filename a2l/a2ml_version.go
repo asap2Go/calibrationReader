@@ -5,24 +5,14 @@ import (
 	"strconv"
 )
 
-/*
-a2mlVersion exists in order to declare what kind of BLOBs should be generated from
-the AML parts. Since ASAP2 version 1.3.1 a specification for the storage layout of the
-BLOBs exist. The keyword is optional. When the keyword is omitted, or the version
-number is below 1.3.1 then the old BLOB format is used. When the A2ML version number
-is 1.3.1, then the new format must be generated.
-The A2ML version can be expressed by two numerals:
-- VersionNo
-- UpgradeNo
-where ‘VersionNo’ represents the main version number and ‘UpgradeNo’ the upgrade
-number (fractional part of version number).
-This keyword will not be interpreted semantically anymore.
-*/
+// a2mlVersion is A2ML_VERSION: the version of the format in which tools
+// store the IF_DATA blocks described by the A2ML block. It changes nothing
+// in how the file is read.
 type a2mlVersion struct {
-	//VersionNo contains the Version number of AML part
+	// VersionNo is the version number.
 	VersionNo    uint16
 	versionNoSet bool
-	//UpgradeNo contains the Upgrade number of AML part
+	// UpgradeNo is the upgrade number.
 	UpgradeNo    uint16
 	upgradeNoSet bool
 }

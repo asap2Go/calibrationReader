@@ -4,10 +4,10 @@ import (
 	"errors"
 )
 
-// arPrototypeOf usage shall not lead to circular dependencies between functions and prototypes.
-// arPrototypeOf shall not reference to the FUNCTION where it is stated.
+// arPrototypeOf is AR_PROTOTYPE_OF of a FUNCTION that stands for a
+// component prototype: the FUNCTION of its component type.
 type arPrototypeOf struct {
-	//Name of the FUNCTION which describes the "SwComponentType" from which "SwComponentPrototype" is derived.
+	// name is the name of that FUNCTION.
 	name    string
 	nameSet bool
 }

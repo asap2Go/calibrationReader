@@ -5,7 +5,8 @@ import (
 	"strconv"
 )
 
-// NoRescaleX defines the actual number of rescaling axis point value pairs.
+// NoRescaleX is NO_RESCALE_X of a record layout: where the record keeps the
+// number of pairs a rescale axis actually has, and in which data type.
 type NoRescaleX struct {
 	Position    uint16
 	PositionSet bool

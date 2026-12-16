@@ -5,13 +5,9 @@ import (
 	"strconv"
 )
 
-/*
-Offset4 is the description of the 'offset' parameter in the deposit structure to compute the axis points for
-fixed characteristic curves and fixed characteristic maps (see also keyword
-FIX_AXIS_PAR). The axis points for fixed characteristic curves or fixed characteristic
-maps are derived from the two 'offset' and 'shift' parameters as follows:
-Xi = Offset + (i - 1)*2Shift i = { 1...numberofaxispts }
-*/
+// Offset4 is OFFSET_4 of a record layout: where the record keeps, and in which
+// data type, the first point of a fixed axis 4. The next points follow at
+// the distance of DIST_OP_4 or at the power of two of SHIFT_OP_4.
 type Offset4 struct {
 	Position    uint16
 	PositionSet bool

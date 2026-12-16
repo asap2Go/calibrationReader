@@ -5,16 +5,9 @@ import (
 	"strconv"
 )
 
-/*
-ShiftOpX is the shift operand in the deposit structure to compute the axis points for
-fixed characteristic curves and fixed characteristic maps (see also keyword
-FIX_AXIS_PAR).
-The axis points distribution for fixed characteristic curves or fixed
-characteristic maps is derived from the two 'offset' and 'shift' parameters as follows:
-
-	for i = { 1...numberofaxispts }
-	Xi = Offset + (i - 1)*2^Shift
-*/
+// ShiftOpX is SHIFT_OP_X of a record layout: where the record keeps, and in which
+// data type, the exponent of the step of a fixed axis X. Neighbouring points
+// lie 2 to the power of this value apart, starting at the offset (OFFSET_X).
 type ShiftOpX struct {
 	Position    uint16
 	PositionSet bool

@@ -5,9 +5,8 @@ import (
 	"strconv"
 )
 
-// arraySize marks a measurement object as an array of <Number> measurement values.
-// The keyword ARRAY_SIZE is covered by the keyword MATRIX_DIM.
-// It isrecommended to use the MATRIX_DIM instead of ARRAY_SIZE.
+// arraySize is ARRAY_SIZE of a MEASUREMENT: the measurement is an array
+// of that many values. MATRIX_DIM says the same and more.
 type arraySize struct {
 	//Number of measurement values included in respective measurement object.
 	number    uint16

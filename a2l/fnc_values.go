@@ -5,32 +5,22 @@ import (
 	"strconv"
 )
 
-// FncValues defines the way the data of a specific record layout is stored within the hex file.
+// FncValues is FNC_VALUES of a record layout: where and how the record keeps
+// the values of the object.
 type FncValues struct {
-	//Position of table values (function values) in the deposit structure (description of sequence of elements in the data record).
+	// Position is the place of the values among the elements of the record.
 	Position    uint16
 	PositionSet bool
-	//Datatype of the table values
+	// Datatype is the data type of the values.
 	Datatype    DataTypeEnum
 	DatatypeSet bool
-	/*IndexMode for characteristic maps, curves and value blocks,
-	this field is used to describe how the 2-dimensional table values
-	are mapped onto the 1-dimensional address space*/
+	// IndexMode says how the values of a curve, map or block lie in memory:
+	// row by row, column by column, or alternating with the axis points.
 	IndexMode    indexModeEnum
 	IndexModeSet bool
-	/*Addresstype defines the addressing of the table values:
-	Enumeration for description of the addressing of table
-	values or axis point values:
-	PBYTE:	The relevant memory location has a 1 byte pointer
-			to this table value or axis point value.
-	PWORD:	The relevant memory location has a 2 byte pointer
-			to this table value or axis point value.
-	PLONG:	The relevant memory location has a 4 byte pointer
-			to this table value or axis point value.
-	PLONGLONG:	The relevant memory location has a 8 byte pointer
-			to this table value or axis point value.
-	DIRECT:	The relevant memory location has the first table value
-			or axis point value, all others follow with incrementing address. */
+	// Addresstype says whether the record holds the first value itself
+	// (DIRECT, the others follow it) or a pointer of 1, 2, 4 or 8 bytes to
+	// each value (PBYTE, PWORD, PLONG, PLONGLONG).
 	Addresstype    AddrTypeEnum
 	AddresstypeSet bool
 }

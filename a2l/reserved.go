@@ -5,11 +5,8 @@ import (
 	"strconv"
 )
 
-/*
-Reserved can be used to skip specific elements in an adjustable object whose
-meaning must not be interpreted by the measurement and calibration system
-(e.g. for extensions: new parameters in the adjustable objects).
-*/
+// Reserved is RESERVED of a record layout: an element of the given size
+// that the reader passes over without reading it.
 type Reserved struct {
 	Position    uint16
 	PositionSet bool

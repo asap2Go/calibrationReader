@@ -5,11 +5,10 @@ import (
 	"strconv"
 )
 
-// alignmentInt64 is necessary because in complex objects (maps and axis) the alignment of a value may not coincide with the bitwidth of a value.
-// This keyword is used to define the alignment in the case of 64bit integers.
+// alignmentInt64 is ALIGNMENT_INT64: inside a record, the address of a 64 bit integer is a
+// multiple of AlignmentBorder, which need not be its own size.
 type alignmentInt64 struct {
-	//AlignmentBorder describes the border at which the value is aligned to, i.e.
-	//its memory address must be dividable by the value AlignmentBorder.
+	// AlignmentBorder is the number the address is a multiple of.
 	AlignmentBorder    uint16
 	AlignmentBorderSet bool
 }

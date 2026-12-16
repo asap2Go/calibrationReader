@@ -6,8 +6,9 @@ import (
 )
 
 type AxisPts4 struct {
-	//Position of the axis point values in the deposit structure(description of sequence of elements in the data record).
-	//If the Alternate option is used with FNC_VALUES, the Position parameter determines the order of values and axis points.
+	// Position is the place of the axis points among the elements of the
+	// record. With an ALTERNATE index mode of FNC_VALUES it also decides
+	// whether points or values come first.
 	Position      uint16
 	PositionSet   bool
 	Datatype      DataTypeEnum

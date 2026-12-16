@@ -4,19 +4,12 @@ import (
 	"errors"
 )
 
-/*
-If the addresses of the axis point values are separated from the table values in the
-emulation memory and must be described by a special AXIS_PTS data record,
-the data record is referenced by means of the keyword AXIS_PTS_REF.
-*/
+// axisPtsRef is AXIS_PTS_REF: the AXIS_PTS object that holds the points of
+// a common or rescale axis.
 type axisPtsRef struct {
-	/*axisPoints name of the AXIS_PTS data record which describes the
-	common axis points distribution (group axis points and record layout: see AXIS_PTS).
-	Note: If the referenced axis is an element of an array or a component of a structure,
-	the identifier to be used for the reference shall be the name built according to rules described at INSTANCE.
-	Note: If (and only if) the axis description is utilized inside a structure definition and the common axis
-	referenced by this keyword is a component of the same structure, then it is also allowed to refer to
-	the axis by using the THIS keyword followed by a dot and the component name of the axis instead of using a concrete instance name.*/
+	// axisPoints is the name of the AXIS_PTS object: for an element of an
+	// instance the name built as at INSTANCE, and inside a structure type
+	// THIS.<component> for a component of the same structure.
 	axisPoints    string
 	axisPointsSet bool
 }
