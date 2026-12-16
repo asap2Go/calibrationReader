@@ -1183,8 +1183,10 @@ func (m *Module) readAxisPts(name string, mem Memory, trace *[]valueLoc) (Calibr
 	if m.differenceDeposit(ap.deposit) {
 		cv.Raw = undoDifference(cv.Raw)
 	}
-	cv.Phys, cv.Text, err = m.convertAll(ap.conversion, cv.Raw)
-	return cv, err
+	if cv.Phys, cv.Text, err = m.convertAll(ap.conversion, cv.Raw); err != nil {
+		return cv, fmt.Errorf("AXIS_PTS %s: %w", name, err)
+	}
+	return cv, nil
 }
 
 // undoDifference converts axis points deposited as differences (DEPOSIT DIFFERENCE) to absolute values.

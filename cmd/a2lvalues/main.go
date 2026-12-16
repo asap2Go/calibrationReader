@@ -25,6 +25,12 @@ type out struct {
 }
 
 func main() {
+	os.Exit(run())
+}
+
+// run is the command; it returns its exit status: 0, 1 for something
+// that could not be read or written, 2 for a call without its files.
+func run() int {
 	a2lPath := flag.String("a2l", "", "A2L file")
 	dataPath := flag.String("data", "", "Intel HEX or S19 file")
 	only := flag.String("name", "", "decode only this object")
@@ -47,16 +53,16 @@ func main() {
 	if *measurements {
 		if err := printMeasurements(*a2lPath); err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return 1
 		}
-		return
+		return 0
 	}
 	if *ifData {
 		if err := printIfData(*a2lPath); err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return 1
 		}
-		return
+		return 0
 	}
 	if *memRate > 0 {
 		runtime.MemProfileRate = *memRate
@@ -79,20 +85,20 @@ func main() {
 		f, err := os.Create(*cpuProfile)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return 1
 		}
 		_ = pprof.StartCPUProfile(f)
 		defer pprof.StopCPUProfile()
 	}
 	if *a2lPath == "" || *dataPath == "" {
 		flag.Usage()
-		os.Exit(2)
+		return 2
 	}
 	t0 := time.Now()
 	cd, err := cr.ReadCalibration(*a2lPath, *dataPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return 1
 	}
 	t1 := time.Now()
 	writeProfile("heap", *heapAfterParse)
@@ -101,7 +107,7 @@ func main() {
 	if *parseOnly {
 		o.ParseMs = float64(t1.Sub(t0).Microseconds()) / 1000
 		_ = json.NewEncoder(os.Stdout).Encode(o)
-		return
+		return 0
 	}
 	if *only != "" {
 		v, err := cd.ReadValues(*only)
@@ -133,7 +139,7 @@ func main() {
 		rep := buildReport(&cd, vals, errs)
 		rep.ParseMs, rep.ReadMs = o.ParseMs, o.ReadMs
 		_ = json.NewEncoder(os.Stdout).Encode(rep)
-		return
+		return 0
 	}
 	if *summary {
 		n := 0
@@ -141,14 +147,15 @@ func main() {
 			n = len(m)
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"parse_ms": o.ParseMs, "read_ms": o.ReadMs, "objects": n, "errors": len(o.Errors)})
-		return
+		return 0
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", " ")
 	if err := enc.Encode(o); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // printMeasurements writes the MeasurementInfo of every MEASUREMENT as JSON.

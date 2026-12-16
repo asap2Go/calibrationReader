@@ -104,10 +104,10 @@ func (dte *DataTypeEnum) GetType() interface{} {
 		var t int8
 		return t
 	case UWORD:
-		var t uint32
+		var t uint16
 		return t
 	case SWORD:
-		var t int32
+		var t int16
 		return t
 	case ULONG:
 		var t uint32
@@ -142,9 +142,9 @@ func (dte *DataTypeEnum) GetDatatypeLength() uint16 {
 	case SBYTE:
 		return 8
 	case UWORD:
-		return 32
+		return 16
 	case SWORD:
-		return 32
+		return 16
 	case ULONG:
 		return 32
 	case SLONG:
@@ -211,9 +211,9 @@ func (dse *DataSizeEnum) GetDataSizeLength() uint16 {
 	case BYTE:
 		return 8
 	case WORD:
-		return 32
+		return 16
 	case LONG:
-		return 64
+		return 32
 	default:
 		return 0
 	}
@@ -342,7 +342,7 @@ func parseIndexOrderEnum(tok *tokenGenerator) (indexOrderEnum, error) {
 	case indexDecrToken:
 		i = indexDecr
 	default:
-		err = errors.New("incorrect value " + tok.current() + " for enum byteorder")
+		err = errors.New("incorrect value " + tok.current() + " for enum indexorder")
 	}
 	return i, err
 }
