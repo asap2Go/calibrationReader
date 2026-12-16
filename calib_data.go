@@ -9,6 +9,9 @@
 //	calib_values.go   ReadValues, ReadAllValues, CheckEPK, SegmentCoverage
 //	save.go           SaveData: writes a changed memory image as a copy of the data file
 //	object_lookup.go  GetObjectByIdent
+//	options.go        WithLogger, WithParallelism: the options of the read functions
+//	logger.go         SetLogger, LogToFile: the default logger
+//	errors.go         ErrNoDataFile, ErrUnsupportedFile
 //
 // The work is done in the sub packages: a2l (data model, parser, decoding and
 // encoding of values), ihex32 and srec19 (data file parsers) and memory (the
@@ -19,7 +22,6 @@
 package calibrationReader
 
 import (
-	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -154,7 +156,7 @@ func readDataFile(path string, s settings) (*memory.Image, error) {
 	case ".s19":
 		return srec19.ReadFile(path, s.srec19()...)
 	}
-	return nil, errors.New("unsupported hex file type")
+	return nil, ErrUnsupportedFile
 }
 
 // ReadDescription parses an A2L file without a data file. Everything the

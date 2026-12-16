@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -154,9 +155,11 @@ func TestReportCounts(t *testing.T) {
 			{Attribute: "COM_AXIS", Phys: []float64{1}}, {Attribute: "STD_AXIS", Phys: []float64{2, 1, 2}, Text: []string{"a", "b", "c"}}}},
 	}
 	failed := map[string]error{
-		"A": errors.New(`CHARACTERISTIC A: COM_AXIS: AXIS_PTS A.x: 4 bytes at 0x1000 are not in the data file "a.hex"`),
-		"B": errors.New(`CHARACTERISTIC B: COM_AXIS: AXIS_PTS B.x: 16 bytes at 0x20FF are not in the data file "b.hex"`),
-		"C": errors.New(`AXIS_PTS C: element 3: -2.5 is no number`),
+		"A": &a2l.ObjectError{Kind: "CHARACTERISTIC", Name: "A", Err: fmt.Errorf("COM_AXIS: %w",
+			&a2l.ObjectError{Kind: "AXIS_PTS", Name: "A.x", Err: errors.New(`4 bytes at 0x1000 are not in the data file "a.hex"`)})},
+		"B": &a2l.ObjectError{Kind: "CHARACTERISTIC", Name: "B", Err: fmt.Errorf("COM_AXIS: %w",
+			&a2l.ObjectError{Kind: "AXIS_PTS", Name: "B.x", Err: errors.New(`16 bytes at 0x20FF are not in the data file "b.hex"`)})},
+		"C": &a2l.ObjectError{Kind: "AXIS_PTS", Name: "C", Err: errors.New("element 3: -2.5 is no number")},
 	}
 	r := buildReport(&cd, values, failed)
 	if r.Objects != 11 || r.Decoded != 8 || !reflect.DeepEqual(r.ByKind, map[string]int{"VALUE": 4, "AXIS_PTS": 3, "CURVE": 1}) {
@@ -279,15 +282,20 @@ func TestProfiles(t *testing.T) {
 // The kind of an error is the error without what differs from object
 // to object: names, addresses, numbers, texts.
 func TestErrorCategories(t *testing.T) {
-	for text, want := range map[string]string{
-		`CHARACTERISTIC ASAM.C.X: element 3: 300 is outside the limits [0, 256]`:  "element N: N is outside the limits [N, N]",
-		`CHARACTERISTIC A: CURVE_AXIS: CHARACTERISTIC B: no record layout "RL.1"`: `no record layout "…"`,
-		`AXIS_PTS P: 4 bytes at 0x80FFEE are not there`:                           "N bytes at 0x… are not there",
-		`blob B: VIRTUAL_CHARACTERISTIC V: RES_AXIS: AXIS_PTS R: -1.5 points`:     "N points",
-		`something else`: "something else",
+	object := func(kind, name string, err error) error { return &a2l.ObjectError{Kind: kind, Name: name, Err: err} }
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{object("CHARACTERISTIC", "ASAM.C.X", errors.New("element 3: 300 is outside the limits [0, 256]")), "element N: N is outside the limits [N, N]"},
+		{object("CHARACTERISTIC", "A", fmt.Errorf("CURVE_AXIS: %w", object("CHARACTERISTIC", "B", errors.New(`no record layout "RL.1"`)))), `no record layout "…"`},
+		{object("AXIS_PTS", "P", errors.New("4 bytes at 0x80FFEE are not there")), "N bytes at 0x… are not there"},
+		{object("BLOB", "B", fmt.Errorf("VIRTUAL_CHARACTERISTIC: %w", object("CHARACTERISTIC", "V", fmt.Errorf("RES_AXIS: %w", object("AXIS_PTS", "R", errors.New("-1.5 points")))))), "N points"},
+		{object("CHARACTERISTIC", "A", fmt.Errorf("COM_AXIS: %w", object("AXIS_PTS", "X", a2l.ErrNotFound))), `COM_AXIS: AXIS_PTS "…" not found`},
+		{errors.New("something else"), "something else"},
 	} {
-		if got := errCategory(errors.New(text)); got != want {
-			t.Errorf("%s\n is of the kind %q, want %q", text, got, want)
+		if got := errCategory(c.err); got != c.want {
+			t.Errorf("%v\n is of the kind %q, want %q", c.err, got, c.want)
 		}
 	}
 }

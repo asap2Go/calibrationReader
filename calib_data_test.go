@@ -1,7 +1,9 @@
 package calibrationReader
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -62,8 +64,11 @@ func TestReadDescriptionAndDataFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cd.ReadValues("ASAM.C.MAP.COM_AXIS.FIX_AXIS"); err == nil || err.Error() != "no data file loaded" {
+	if _, err := cd.ReadValues("ASAM.C.MAP.COM_AXIS.FIX_AXIS"); !errors.Is(err, ErrNoDataFile) || err.Error() != "no data file loaded" {
 		t.Errorf("reading values without data file: %v", err)
+	}
+	if _, err := cd.SaveData("testing/ASAP2_Demo_V171.hex", filepath.Join(t.TempDir(), "x.hex")); !errors.Is(err, ErrNoDataFile) {
+		t.Errorf("saving without data file: %v", err)
 	}
 	for _, file := range []string{"testing/ASAP2_Demo_V171.hex", "testing/ASAP2_Demo_V171.s19"} {
 		if cd.Memory, err = ReadDataFile(file); err != nil {
@@ -85,8 +90,11 @@ func TestReadDescriptionAndDataFile(t *testing.T) {
 			t.Errorf("%s: axis points: %q, %v", file, a.DataType, err)
 		}
 	}
-	if _, err := ReadDataFile("testing/ASAP2_Demo_V171.cdfx"); err == nil {
-		t.Error("a file that is neither HEX nor S19 was accepted")
+	if _, err := ReadDataFile("testing/ASAP2_Demo_V171.cdfx"); !errors.Is(err, ErrUnsupportedFile) {
+		t.Errorf("a file that is neither HEX nor S19: %v", err)
+	}
+	if _, err := ReadDataFile("testing/missing.hex"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a data file that is not there: %v", err)
 	}
 	// the extension alone decides, in any letter case
 	dir := t.TempDir()

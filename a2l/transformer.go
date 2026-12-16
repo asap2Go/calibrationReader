@@ -2,7 +2,6 @@ package a2l
 
 import (
 	"errors"
-	"fmt"
 	"sort"
 	"strconv"
 )
@@ -147,7 +146,7 @@ func (m *Module) TransformerNames() []string {
 func (m *Module) TransformerInfo(name string) (TransformerInfo, error) {
 	t, ok := m.transformers[name]
 	if !ok {
-		return TransformerInfo{}, fmt.Errorf("TRANSFORMER %q not found", name)
+		return TransformerInfo{}, notFound("TRANSFORMER", name)
 	}
 	return TransformerInfo{
 		Name:         t.name,

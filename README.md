@@ -335,7 +335,25 @@ meaning of the values is not part of the A2L: it is defined by the standard of t
   files one per CPU. `calibrationReader.WithParallelism(n)` changes that for one call, for example
   to limit memory use; `a2l.SetParallelism(n)` changes the default of the A2L parser.
 - **Errors.** Problems are reported as errors that name the object and the reason.
-  `ReadAllValues` collects the error of each failing object.
+  `ReadAllValues` collects the error of each failing object. A program does not have to read the
+  text: an `*a2l.ObjectError` holds the kind and the name of the object, and `errors.Is` tells
+  the causes apart.
+  ```go
+  err := m.WritePhys(name, cd.Memory, []float64{300}, a2l.WriteOptions{})
+  var oe *a2l.ObjectError
+  if errors.As(err, &oe) {
+      fmt.Println(oe.Kind, oe.Name, "-", oe.Err) // CHARACTERISTIC ASAM.C.SCALAR.UBYTE.IDENTICAL - element 0: 300 is outside the limits [0, 256]
+  }
+  fmt.Println(errors.Is(err, a2l.ErrOutOfLimits)) // true
+  ```
+  | Error | Cause |
+  |---|---|
+  | `a2l.ErrNotFound` | an object that is asked for, or one it refers to, does not exist |
+  | `a2l.ErrReadOnly` | the object is READ_ONLY (`WriteOptions.IgnoreReadOnly`) |
+  | `a2l.ErrOutOfLimits` | a value is outside the limits (`WriteOptions.IgnoreLimits`) |
+  | `a2l.ErrNotMonotonic` | axis points without the monotony of their axis (`WriteOptions.IgnoreMonotony`) |
+  | `calibrationReader.ErrNoDataFile` | values are read or saved without a data file |
+  | `calibrationReader.ErrUnsupportedFile` | a data file that is neither Intel HEX nor S19 |
 - **Incomplete description files are refused.** A block that ends before the parameters its
   keyword requires, a block that is not closed, a keyword where none belongs and a file
   without PROJECT are errors of `ReadCalibration` and `ReadDescription`, for example
@@ -487,7 +505,7 @@ Not implemented:
 
 ## Repository layout
 ```
-calib_data.go, calib_values.go, save.go, object_lookup.go
+calib_data.go, calib_values.go, save.go, object_lookup.go, options.go, logger.go, errors.go
                  package calibrationReader: ReadCalibration, ReadValues, SaveData
 a2l/             data model and parser of the A2L (one file per keyword) and the
                  decoding / encoding of values (values*.go), see a2l/doc.go

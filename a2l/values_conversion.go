@@ -34,7 +34,7 @@ func (m *Module) newConverter(cm *CompuMethod) *converter {
 		} else if vr, ok := m.CompuVTabRanges[ref]; ok {
 			cv.statusRange = &vr
 		} else {
-			cv.err = fmt.Errorf("compu method %q: STATUS_STRING_REF table %q not found", cm.Name, ref)
+			cv.err = because(ErrNotFound, "compu method %q: STATUS_STRING_REF table %q not found", cm.Name, ref)
 			return cv
 		}
 	}
@@ -49,7 +49,7 @@ func (m *Module) newConverter(cm *CompuMethod) *converter {
 		if ct, ok := m.CompuTabs[cm.CompuTabRef.ConversionTable]; ok {
 			cv.tab = &ct
 		} else {
-			cv.err = fmt.Errorf("compu tab %q not found", cm.CompuTabRef.ConversionTable)
+			cv.err = because(ErrNotFound, "compu tab %q not found", cm.CompuTabRef.ConversionTable)
 		}
 	case TabVerb:
 		ref := cm.CompuTabRef.ConversionTable
@@ -58,7 +58,7 @@ func (m *Module) newConverter(cm *CompuMethod) *converter {
 		} else if vr, ok := m.CompuVTabRanges[ref]; ok {
 			cv.vrange = &vr
 		} else {
-			cv.err = fmt.Errorf("verbal conversion table %q not found", ref)
+			cv.err = because(ErrNotFound, "verbal conversion table %q not found", ref)
 		}
 	case Identical, Linear, RatFunc:
 	default:
@@ -100,7 +100,7 @@ func (m *Module) ConvertToPhys(compuMethod string, raw float64) (phys float64, t
 	}
 	cv, ok := m.converter(compuMethod)
 	if !ok {
-		return raw, "", false, fmt.Errorf("compu method %q not found", compuMethod)
+		return raw, "", false, because(ErrNotFound, "compu method %q not found", compuMethod)
 	}
 	return cv.convert(raw)
 }

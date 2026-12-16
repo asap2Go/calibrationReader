@@ -1,6 +1,7 @@
 package a2l
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -197,7 +198,7 @@ func (m *Module) rawFunc(compuMethod string) (func(float64) (float64, error), er
 	}
 	cv, ok := m.converter(compuMethod)
 	if !ok {
-		return nil, fmt.Errorf("compu method %q not found", compuMethod)
+		return nil, because(ErrNotFound, "compu method %q not found", compuMethod)
 	}
 	if cv.err != nil {
 		return nil, cv.err
@@ -265,7 +266,7 @@ func invertCompuTab(ct *CompuTab, interpolate bool, phys float64) (float64, erro
 func (m *Module) TextToRaw(compuMethod, text string) (float64, error) {
 	cv, ok := m.converter(compuMethod)
 	if !ok {
-		return 0, fmt.Errorf("compu method %q not found", compuMethod)
+		return 0, because(ErrNotFound, "compu method %q not found", compuMethod)
 	}
 	want := strings.TrimSpace(text)
 	fromVTab := func(vt *CompuVTab) (float64, bool) {
@@ -382,7 +383,8 @@ func encodeAt(mem Memory, locs []valueLoc, idx, raw []float64, fm *fieldMask) ([
 	return out, nil
 }
 
-func checkLimits(what string, phys []float64, lo, hi float64, set bool, opt WriteOptions) error {
+// checkLimits rejects physical values outside the limits [lo, hi].
+func checkLimits(phys []float64, lo, hi float64, set bool, opt WriteOptions) error {
 	if !set || opt.IgnoreLimits {
 		return nil
 	}
@@ -392,7 +394,7 @@ func checkLimits(what string, phys []float64, lo, hi float64, set bool, opt Writ
 	tol := 1e-9 * math.Max(1, math.Max(math.Abs(lo), math.Abs(hi)))
 	for k, p := range phys {
 		if p < lo-tol || p > hi+tol {
-			return fmt.Errorf("%s: element %d: %v is outside the limits [%v, %v]", what, k, p, lo, hi)
+			return because(ErrOutOfLimits, "element %d: %v is outside the limits [%v, %v]", k, p, lo, hi)
 		}
 	}
 	return nil
@@ -416,7 +418,7 @@ func checkLimits(what string, phys []float64, lo, hi float64, set bool, opt Writ
 // and STRICT_DECREASE whose points rise and fall, in the order of their
 // index although they are stored with INDEX_DECR, while the function values
 // of these curves do neither.
-func checkMonotony(what string, pts []float64, want Monotony, opt WriteOptions) error {
+func checkMonotony(pts []float64, want Monotony, opt WriteOptions) error {
 	if opt.IgnoreMonotony {
 		return nil
 	}
@@ -452,7 +454,7 @@ func checkMonotony(what string, pts []float64, want Monotony, opt WriteOptions) 
 			continue
 		}
 		if d == 0 || rising && d < 0 || falling && d > 0 || dir != 0 && (d > 0) != (dir > 0) {
-			return fmt.Errorf("%s: axis points are not %s at point %d (%v after %v)", what, rule, i, pts[i], pts[i-1])
+			return because(ErrNotMonotonic, "axis points are not %s at point %d (%v after %v)", rule, i, pts[i], pts[i-1])
 		}
 		dir = d
 	}
@@ -514,13 +516,13 @@ func (m *Module) WriteRaw(name string, mem WritableMemory, raw []float64, opt Wr
 func (m *Module) WriteText(name string, mem WritableMemory, texts []string, opt WriteOptions) error {
 	c, ok := m.Characteristics[name]
 	if !ok {
-		return fmt.Errorf("CHARACTERISTIC %q not found", name)
+		return notFound("CHARACTERISTIC", name)
 	}
 	raw := make([]float64, len(texts))
 	for i, t := range texts {
 		v, err := m.TextToRaw(c.conversion, t)
 		if err != nil {
-			return fmt.Errorf("CHARACTERISTIC %s: element %d: %w", name, i, err)
+			return objectErrorf("CHARACTERISTIC", name, "element %d: %w", i, err)
 		}
 		raw[i] = v
 	}
@@ -533,16 +535,16 @@ func (m *Module) writeValues(name string, mem WritableMemory, vals []float64, is
 	}
 	c, ok := m.Characteristics[name]
 	if !ok {
-		return fmt.Errorf("no CHARACTERISTIC or AXIS_PTS named %q", name)
+		return because(ErrNotFound, "no CHARACTERISTIC or AXIS_PTS named %q", name)
 	}
-	obj := "CHARACTERISTIC " + name
+	fail := func(err error) error { return objectError("CHARACTERISTIC", name, err) }
 	switch {
 	case len(c.virtualCharacteristic) > 0 && c.virtualCharacteristic[0].formulaSet:
-		return fmt.Errorf("%s: a VIRTUAL_CHARACTERISTIC is not stored in memory", obj)
+		return fail(errors.New("a VIRTUAL_CHARACTERISTIC is not stored in memory"))
 	case c.Type == ASCII:
-		return fmt.Errorf("%s: ASCII objects are written with WriteString", obj)
+		return fail(errors.New("ASCII objects are written with WriteString"))
 	case c.readOnly.valueSet && c.readOnly.value && !opt.IgnoreReadOnly:
-		return fmt.Errorf("%s: object is READ_ONLY", obj)
+		return fail(ErrReadOnly)
 	}
 	var locs []valueLoc
 	t, err := m.readCharacteristicT(name, mem, 0, &locs)
@@ -550,23 +552,23 @@ func (m *Module) writeValues(name string, mem WritableMemory, vals []float64, is
 		return err
 	}
 	if len(vals) != len(t.Raw) {
-		return fmt.Errorf("%s: %d values given, object has %d", obj, len(vals), len(t.Raw))
+		return fail(fmt.Errorf("%d values given, object has %d", len(vals), len(t.Raw)))
 	}
 	raw, phys, err := m.toRawAll(c.conversion, vals, isPhys)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	lo, hi, set := pickLimits(c.lowerLimit, c.upperLimit, c.lowerLimitSet && c.upperLimitSet, c.extendedLimits)
-	if err := checkLimits(obj, phys, lo, hi, set, opt); err != nil {
-		return err
+	if err := checkLimits(phys, lo, hi, set, opt); err != nil {
+		return fail(err)
 	}
 	fm, err := parseFieldMask(c.bitMask)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	w, err := encodeAt(mem, locs, t.Raw, raw, fm)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	return apply(mem, w)
 }
@@ -586,9 +588,9 @@ func toDifference(abs []float64) []float64 {
 
 func (m *Module) writeAxisPts(name string, mem WritableMemory, vals []float64, isPhys bool, opt WriteOptions) error {
 	ap := m.AxisPts[name]
-	obj := "AXIS_PTS " + name
+	fail := func(err error) error { return objectError("AXIS_PTS", name, err) }
 	if ap.readOnly.valueSet && ap.readOnly.value && !opt.IgnoreReadOnly {
-		return fmt.Errorf("%s: object is READ_ONLY", obj)
+		return fail(ErrReadOnly)
 	}
 	var locs []valueLoc
 	t, err := m.readAxisPts(name, mem, &locs)
@@ -596,25 +598,25 @@ func (m *Module) writeAxisPts(name string, mem WritableMemory, vals []float64, i
 		return err
 	}
 	if len(vals) != len(t.Raw) {
-		return fmt.Errorf("%s: %d values given, axis has %d points", obj, len(vals), len(t.Raw))
+		return fail(fmt.Errorf("%d values given, axis has %d points", len(vals), len(t.Raw)))
 	}
 	raw, phys, err := m.toRawAll(ap.conversion, vals, isPhys)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	lo, hi, set := pickLimits(ap.lowerLimit, ap.upperLimit, ap.lowerLimitSet && ap.upperLimitSet, ap.extendedLimits)
-	if err := checkLimits(obj, phys, lo, hi, set, opt); err != nil {
-		return err
+	if err := checkLimits(phys, lo, hi, set, opt); err != nil {
+		return fail(err)
 	}
-	if err := checkMonotony(obj, raw, ap.monotony, opt); err != nil {
-		return err
+	if err := checkMonotony(raw, ap.monotony, opt); err != nil {
+		return fail(err)
 	}
 	if m.differenceDeposit(ap.deposit) {
 		raw = toDifference(roundAll(raw))
 	}
 	w, err := encodeAt(mem, locs, t.Raw, raw, nil)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	return apply(mem, w)
 }
@@ -642,18 +644,18 @@ func (m *Module) WriteAxisRaw(name string, axis int, mem WritableMemory, raw []f
 func (m *Module) writeAxis(name string, axis int, mem WritableMemory, vals []float64, isPhys bool, opt WriteOptions) error {
 	c, ok := m.Characteristics[name]
 	if !ok {
-		return fmt.Errorf("CHARACTERISTIC %q not found", name)
+		return notFound("CHARACTERISTIC", name)
 	}
 	if axis < 0 || axis >= dimsOf(c.Type) || axis >= len(c.axisDescr) {
-		return fmt.Errorf("CHARACTERISTIC %s: no axis %d", name, axis)
+		return objectErrorf("CHARACTERISTIC", name, "no axis %d", axis)
 	}
-	obj := fmt.Sprintf("CHARACTERISTIC %s axis %s", name, axisSuffix[axis])
+	fail := func(err error) error { return axisError(name, axisSuffix[axis], err) }
 	ad := &c.axisDescr[axis]
 	if ad.attribute != stdAxis {
-		return fmt.Errorf("%s: only STD_AXIS points are stored in the object (this is %s)", obj, ad.attribute)
+		return fail(fmt.Errorf("only STD_AXIS points are stored in the object (this is %s)", ad.attribute))
 	}
 	if c.readOnly.valueSet && c.readOnly.value && !opt.IgnoreReadOnly {
-		return fmt.Errorf("%s: object is READ_ONLY", obj)
+		return fail(ErrReadOnly)
 	}
 	var locs []valueLoc
 	t, err := m.readCharacteristicT(name, mem, 0, &locs)
@@ -662,24 +664,24 @@ func (m *Module) writeAxis(name string, axis int, mem WritableMemory, vals []flo
 	}
 	idx := t.Axes[axis].Raw
 	if len(vals) != len(idx) {
-		return fmt.Errorf("%s: %d values given, axis has %d points", obj, len(vals), len(idx))
+		return fail(fmt.Errorf("%d values given, axis has %d points", len(vals), len(idx)))
 	}
 	raw, phys, err := m.toRawAll(ad.conversion, vals, isPhys)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
-	if err := checkLimits(obj, phys, ad.lowerLimit, ad.upperLimit, ad.lowerLimitSet && ad.upperLimitSet, opt); err != nil {
-		return err
+	if err := checkLimits(phys, ad.lowerLimit, ad.upperLimit, ad.lowerLimitSet && ad.upperLimitSet, opt); err != nil {
+		return fail(err)
 	}
-	if err := checkMonotony(obj, raw, ad.monotony, opt); err != nil {
-		return err
+	if err := checkMonotony(raw, ad.monotony, opt); err != nil {
+		return fail(err)
 	}
 	if m.differenceDeposit(ad.deposit) {
 		raw = toDifference(roundAll(raw))
 	}
 	w, err := encodeAt(mem, locs, idx, raw, nil)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	return apply(mem, w)
 }
@@ -691,14 +693,14 @@ func (m *Module) writeAxis(name string, axis int, mem WritableMemory, vals []flo
 func (m *Module) WriteString(name string, mem WritableMemory, text string, opt WriteOptions) error {
 	c, ok := m.Characteristics[name]
 	if !ok {
-		return fmt.Errorf("CHARACTERISTIC %q not found", name)
+		return notFound("CHARACTERISTIC", name)
 	}
-	obj := "CHARACTERISTIC " + name
+	fail := func(err error) error { return objectError("CHARACTERISTIC", name, err) }
 	if c.Type != ASCII {
-		return fmt.Errorf("%s: not an ASCII object", obj)
+		return fail(errors.New("not an ASCII object"))
 	}
 	if c.readOnly.valueSet && c.readOnly.value && !opt.IgnoreReadOnly {
-		return fmt.Errorf("%s: object is READ_ONLY", obj)
+		return fail(ErrReadOnly)
 	}
 	cur, err := m.readCharacteristic(name, mem, 0)
 	if err != nil {
@@ -710,18 +712,18 @@ func (m *Module) WriteString(name string, mem WritableMemory, text string, opt W
 	n := cur.Dims[0]
 	addr, err := m.objectAddress(name, c.Address, mem)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	old, err := mem.ReadBytes(addr, uint32(n))
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	b, err := encodeString(text, c.encoding, old)
 	if err != nil {
-		return fmt.Errorf("%s: %w", obj, err)
+		return fail(err)
 	}
 	if len(b) > n {
-		return fmt.Errorf("%s: text needs %d bytes, object has %d", obj, len(b), n)
+		return fail(fmt.Errorf("text needs %d bytes, object has %d", len(b), n))
 	}
 	out := make([]byte, n)
 	copy(out, b)
@@ -794,7 +796,10 @@ func (m *Module) Dependents(name string) []string {
 // per element of the object.
 func (m *Module) CalcDependent(name string, mem Memory) ([]float64, error) {
 	c, ok := m.Characteristics[name]
-	if !ok || len(c.dependentCharacteristic) == 0 {
+	if !ok {
+		return nil, notFound("CHARACTERISTIC", name)
+	}
+	if len(c.dependentCharacteristic) == 0 {
 		return nil, fmt.Errorf("%q is not a DEPENDENT_CHARACTERISTIC", name)
 	}
 	dc := c.dependentCharacteristic[0]
@@ -806,19 +811,19 @@ func (m *Module) CalcDependent(name string, mem Memory) ([]float64, error) {
 	for i, ref := range dc.characteristic {
 		in, err := m.readCharacteristic(ref, mem, 1)
 		if err != nil {
-			return nil, fmt.Errorf("DEPENDENT_CHARACTERISTIC %s: %w", name, err)
+			return nil, objectErrorf("CHARACTERISTIC", name, "DEPENDENT_CHARACTERISTIC: %w", err)
 		}
 		env.Vars["X"+strconv.Itoa(i+1)] = in.Phys
 	}
 	f, err := m.formula(dc.formula)
 	if err != nil {
-		return nil, fmt.Errorf("DEPENDENT_CHARACTERISTIC %s: %w", name, err)
+		return nil, objectErrorf("CHARACTERISTIC", name, "DEPENDENT_CHARACTERISTIC: %w", err)
 	}
 	out := make([]float64, len(cur.Phys))
 	for k := range out {
 		env.Index = k
 		if out[k], err = f.Eval(env); err != nil {
-			return nil, fmt.Errorf("DEPENDENT_CHARACTERISTIC %s: %w", name, err)
+			return nil, objectErrorf("CHARACTERISTIC", name, "DEPENDENT_CHARACTERISTIC: %w", err)
 		}
 	}
 	return out, nil
@@ -852,7 +857,7 @@ func (m *Module) UpdateDependents(mem WritableMemory, changed []string, opt Writ
 		queue = queue[1:]
 		for _, dep := range users[src] {
 			if budget--; budget < 0 {
-				return written, fmt.Errorf("DEPENDENT_CHARACTERISTIC %s: dependency cycle", dep)
+				return written, objectErrorf("CHARACTERISTIC", dep, "DEPENDENT_CHARACTERISTIC: dependency cycle")
 			}
 			phys, err := m.CalcDependent(dep, mem)
 			if err != nil {

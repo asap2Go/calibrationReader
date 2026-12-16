@@ -1,6 +1,7 @@
 package calibrationReader
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -105,7 +106,7 @@ func TestPatchDataFile(t *testing.T) {
 		}
 	}
 	for _, file := range []string{"", "\n \t\n", "not a data file\n:00000001FF\n", "X1041000AA41\n"} {
-		if got, _, err := patchDataFile([]byte(file), bytesAt{}); err == nil || !strings.Contains(err.Error(), "neither Intel HEX nor Motorola S-record") {
+		if got, _, err := patchDataFile([]byte(file), bytesAt{}); !errors.Is(err, ErrUnsupportedFile) || !strings.Contains(err.Error(), "neither Intel HEX nor Motorola S-record") {
 			t.Errorf("%q: %q, %v", file, got, err)
 		}
 	}

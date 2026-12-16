@@ -1,7 +1,6 @@
 package a2l
 
 import (
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,7 +48,7 @@ func (m *Module) MeasurementNames() []string {
 func (m *Module) MeasurementInfo(name string) (MeasurementInfo, error) {
 	ms, ok := m.Measurements[name]
 	if !ok {
-		return MeasurementInfo{}, fmt.Errorf("MEASUREMENT %q not found", name)
+		return MeasurementInfo{}, notFound("MEASUREMENT", name)
 	}
 	mi := MeasurementInfo{
 		Name:           name,

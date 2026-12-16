@@ -2,7 +2,6 @@ package calibrationReader
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -26,7 +25,7 @@ import (
 // the description file and are not updated.
 func (cd *CalibrationData) SaveData(originalPath, outPath string) (int, error) {
 	if cd.Memory == nil {
-		return 0, errors.New("no data file loaded")
+		return 0, ErrNoDataFile
 	}
 	src, err := os.ReadFile(originalPath)
 	if err != nil {
@@ -98,7 +97,7 @@ func patchDataFile(src []byte, mem byteReader) ([]byte, int, error) {
 	case 'S', 's':
 		patch = sRecordData
 	default:
-		return nil, 0, errors.New("data file is neither Intel HEX nor Motorola S-record")
+		return nil, 0, &reasonError{"data file is neither Intel HEX nor Motorola S-record", ErrUnsupportedFile}
 	}
 	var out bytes.Buffer
 	out.Grow(len(src))

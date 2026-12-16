@@ -143,7 +143,7 @@ func TestReadRefusals(t *testing.T) {
 		{"axis points that are not in the data", `/begin AXIS_PTS A "" 0x10 NO_INPUT_QUANTITY RL_AX 0 NO_COMPU_METHOD 3 0 255 /end AXIS_PTS`, "A", []byte{3, 1}, "AXIS_PTS A: address 0x12 not contained in data file"},
 		{"more axis points than there may be", `/begin AXIS_PTS A "" 0x10 NO_INPUT_QUANTITY RL_AX 0 NO_COMPU_METHOD 3 0 255 /end AXIS_PTS`, "A", []byte{9, 1, 2, 3}, "AXIS_PTS A: NO_AXIS_PTS_X = 9 exceeds maximum 3"},
 		{"axis points with a conversion that is not there", `/begin AXIS_PTS A "" 0x10 NO_INPUT_QUANTITY RL_AX 0 CM_GONE 3 0 255 /end AXIS_PTS`, "A", []byte{1, 5}, `AXIS_PTS A: compu method "CM_GONE" not found`},
-		{"a blob that is not in the data", `/begin BLOB B "" 0x10 8 /end BLOB`, "B", []byte{1, 2, 3}, "blob B: address 0x10 not contained in data file"},
+		{"a blob that is not in the data", `/begin BLOB B "" 0x10 8 /end BLOB`, "B", []byte{1, 2, 3}, "BLOB B: address 0x10 not contained in data file"},
 		{"a blob behind a pointer that is not in the data", `/begin BLOB B "" 0x10 8 ADDRESS_TYPE PLONG /end BLOB`, "B", []byte{1, 2}, "address 0x10 not contained in data file"},
 	} {
 		m := parseSnippet(t, layouts+c.object)

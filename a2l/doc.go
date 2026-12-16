@@ -6,10 +6,13 @@
 //
 // Parser core:
 //
-//	a2l.go              ParseFromFile, top level of the file (ASAP2_VERSION, PROJECT)
+//	a2l.go              ReadFile, ParseFromFile, top level of the file (ASAP2_VERSION, PROJECT)
+//	options.go          WithLogger, WithParallelism
+//	logger.go           SetLogger
 //	module.go           MODULE: parallel parsing of its objects
 //	token_generator.go  tokenizer
 //	required.go         the error for a block that lacks a required parameter
+//	errors.go           ObjectError and the errors a program may tell apart
 //	tokens.go, enums.go keywords and enumerations
 //	file_encoding.go    character encoding of the file (BOM, ISO-8859-1)
 //

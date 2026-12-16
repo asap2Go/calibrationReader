@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -36,15 +37,20 @@ var (
 	reQuoted = regexp.MustCompile(`"[^"]*"`)
 	reHex    = regexp.MustCompile(`0x[0-9A-Fa-f]+`)
 	reNum    = regexp.MustCompile(`-?\b\d+(\.\d+)?\b`)
-	rePrefix = regexp.MustCompile(`^(CHARACTERISTIC|AXIS_PTS|blob|VIRTUAL_CHARACTERISTIC|COM_AXIS: AXIS_PTS|RES_AXIS: AXIS_PTS|CURVE_AXIS: CHARACTERISTIC) \S+: `)
 )
 
 // errCategory removes object names and numbers so that errors can be counted by kind.
 func errCategory(e error) string {
-	s := e.Error()
-	for rePrefix.MatchString(s) {
-		s = rePrefix.ReplaceAllString(s, "")
+	// what is wrong with the last object the error leads to; an object
+	// that does not exist keeps its kind
+	for {
+		var oe *a2l.ObjectError
+		if !errors.As(e, &oe) || oe.Err == a2l.ErrNotFound {
+			break
+		}
+		e = oe.Err
 	}
+	s := e.Error()
 	s = reQuoted.ReplaceAllString(s, `"…"`)
 	s = reHex.ReplaceAllString(s, "0x…")
 	return reNum.ReplaceAllString(s, "N")

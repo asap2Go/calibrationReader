@@ -78,14 +78,16 @@ func (m *Module) expandVariants() {
 		values[c.name] = c.value
 	}
 	m.variants = map[string]*variantSet{}
-	fail := func(format string, a ...interface{}) {
-		m.variantErrors = append(m.variantErrors, fmt.Errorf(format, a...))
+	// the findings are about the VAR_CHARACTERISTIC entries of the
+	// variant coding
+	fail := func(name string, err error) {
+		m.variantErrors = append(m.variantErrors, objectError("VAR_CHARACTERISTIC", name, err))
 	}
 	for i := range vc.varCharacteristic {
 		v := &vc.varCharacteristic[i]
 		combos, err := m.validCombinations(v.identCriterionName, values)
 		if err != nil {
-			fail("VAR_CHARACTERISTIC %s: %v", v.name, err)
+			fail(v.name, err)
 			continue
 		}
 		var addrs []string
@@ -93,7 +95,7 @@ func (m *Module) expandVariants() {
 			addrs = append(addrs, va.address...)
 		}
 		if len(addrs) != len(combos) {
-			fail("VAR_CHARACTERISTIC %s: %d addresses for %d valid criterion combinations", v.name, len(addrs), len(combos))
+			fail(v.name, fmt.Errorf("%d addresses for %d valid criterion combinations", len(addrs), len(combos)))
 			if len(combos) > len(addrs) {
 				combos = combos[:len(addrs)]
 			}
@@ -102,7 +104,7 @@ func (m *Module) expandVariants() {
 		for k, combo := range combos {
 			a, err := parseAddress(addrs[k])
 			if err != nil {
-				fail("VAR_CHARACTERISTIC %s: address %q: %v", v.name, addrs[k], err)
+				fail(v.name, fmt.Errorf("address %q: %w", addrs[k], err))
 				continue
 			}
 			crit := map[string]string{}
@@ -126,7 +128,7 @@ func (m *Module) expandVariants() {
 			addr := "0x" + strconv.FormatUint(uint64(v.Address), 16)
 			if c, ok := m.Characteristics[name]; ok {
 				if _, taken := m.Characteristics[v.Name]; taken {
-					fail("VAR_CHARACTERISTIC %s: variant name %s already used", name, v.Name)
+					fail(name, fmt.Errorf("variant name %s already used", v.Name))
 					continue
 				}
 				c.Name, c.Address, c.AddressUint32 = v.Name, addr, v.Address
@@ -140,13 +142,13 @@ func (m *Module) expandVariants() {
 				m.Characteristics[v.Name] = c
 			} else if ap, ok := m.AxisPts[name]; ok {
 				if _, taken := m.AxisPts[v.Name]; taken {
-					fail("VAR_CHARACTERISTIC %s: variant name %s already used", name, v.Name)
+					fail(name, fmt.Errorf("variant name %s already used", v.Name))
 					continue
 				}
 				ap.name, ap.address = v.Name, addr
 				m.AxisPts[v.Name] = ap
 			} else {
-				fail("VAR_CHARACTERISTIC %s: no CHARACTERISTIC or AXIS_PTS of this name", name)
+				fail(name, because(ErrNotFound, "no CHARACTERISTIC or AXIS_PTS of this name"))
 				break
 			}
 		}

@@ -3,6 +3,7 @@ package a2l
 import (
 	"fmt"
 	"sort"
+	"strconv"
 )
 
 // UnresolvedReferences checks the dependencies of every calibration object
@@ -13,26 +14,28 @@ import (
 // finds everything it needs for every object.
 func (m *Module) UnresolvedReferences() []error {
 	var errs []error
-	add := func(format string, a ...interface{}) {
-		errs = append(errs, fmt.Errorf(format, a...))
+	// subject returns the error of an object, or of one of its axes
+	type subject func(error) error
+	add := func(of subject, err error) {
+		errs = append(errs, of(err))
 	}
-	conv := func(obj, cm string) {
+	conv := func(of subject, cm string) {
 		if cm == "" || cm == noCompuMethod {
 			return
 		}
 		cv, ok := m.converter(cm)
 		if !ok {
-			add("%s: COMPU_METHOD %q not found", obj, cm)
+			add(of, because(ErrNotFound, "COMPU_METHOD %q not found", cm))
 		} else if cv.err != nil {
-			add("%s: %v", obj, cv.err)
+			add(of, cv.err)
 		}
 	}
-	layout := func(obj, rl string) {
+	layout := func(of subject, rl string) {
 		li, ok := m.layout(rl)
 		if !ok {
-			add("%s: RECORD_LAYOUT %q not found", obj, rl)
+			add(of, because(ErrNotFound, "RECORD_LAYOUT %q not found", rl))
 		} else if li.err != nil {
-			add("%s: RECORD_LAYOUT %s: %v", obj, rl, li.err)
+			add(of, fmt.Errorf("RECORD_LAYOUT %s: %w", rl, li.err))
 		}
 	}
 	names := make([]string, 0, len(m.Characteristics))
@@ -42,15 +45,15 @@ func (m *Module) UnresolvedReferences() []error {
 	sort.Strings(names)
 	for _, n := range names {
 		c := m.Characteristics[n]
-		obj := "CHARACTERISTIC " + n
+		obj := func(err error) error { return objectError("CHARACTERISTIC", n, err) }
 		if len(c.virtualCharacteristic) > 0 && c.virtualCharacteristic[0].formulaSet {
 			vc := c.virtualCharacteristic[0]
 			if _, err := m.formula(vc.formula); err != nil {
-				add("%s: VIRTUAL_CHARACTERISTIC: %v", obj, err)
+				add(obj, fmt.Errorf("VIRTUAL_CHARACTERISTIC: %w", err))
 			}
 			for _, r := range vc.characteristic {
 				if _, ok := m.Characteristics[r]; !ok {
-					add("%s: VIRTUAL_CHARACTERISTIC input %q not found", obj, r)
+					add(obj, because(ErrNotFound, "VIRTUAL_CHARACTERISTIC input %q not found", r))
 				}
 			}
 			conv(obj, c.conversion)
@@ -60,35 +63,36 @@ func (m *Module) UnresolvedReferences() []error {
 		conv(obj, c.conversion)
 		for _, dc := range c.dependentCharacteristic {
 			if _, err := CompileFormula(dc.formula, m.ModPar.SystemConstants); err != nil {
-				add("%s: DEPENDENT_CHARACTERISTIC: %v", obj, err)
+				add(obj, fmt.Errorf("DEPENDENT_CHARACTERISTIC: %w", err))
 			}
 			for _, r := range dc.characteristic {
 				if _, ok := m.Characteristics[r]; !ok {
-					add("%s: DEPENDENT_CHARACTERISTIC input %q not found", obj, r)
+					add(obj, because(ErrNotFound, "DEPENDENT_CHARACTERISTIC input %q not found", r))
 				}
 			}
 		}
 		for d := 0; d < dimsOf(c.Type) && d < len(c.axisDescr); d++ {
 			ad := &c.axisDescr[d]
-			axis := fmt.Sprintf("%s axis %d", obj, d+1)
+			number := strconv.Itoa(d + 1)
+			axis := func(err error) error { return axisError(n, number, err) }
 			conv(axis, ad.conversion)
 			switch ad.attribute {
 			case comAxis:
 				if _, ok := m.AxisPts[ad.axisPtsRef.axisPoints]; !ok {
-					add("%s: AXIS_PTS %q not found", axis, ad.axisPtsRef.axisPoints)
+					add(axis, because(ErrNotFound, "AXIS_PTS %q not found", ad.axisPtsRef.axisPoints))
 				}
 			case curveAxis:
 				if _, ok := m.Characteristics[ad.curveAxisRef.curveAxis]; !ok {
-					add("%s: CURVE_AXIS %q not found", axis, ad.curveAxisRef.curveAxis)
+					add(axis, because(ErrNotFound, "CURVE_AXIS %q not found", ad.curveAxisRef.curveAxis))
 				}
 			case resAxis:
 				if _, ok := m.AxisPts[ad.axisPtsRef.axisPoints]; !ok {
-					add("%s: RES_AXIS %q not found", axis, ad.axisPtsRef.axisPoints)
+					add(axis, because(ErrNotFound, "RES_AXIS %q not found", ad.axisPtsRef.axisPoints))
 				}
 			}
 		}
 		if dimsOf(c.Type) > len(c.axisDescr) {
-			add("%s: %d AXIS_DESCR for type %s", obj, len(c.axisDescr), c.Type)
+			add(obj, fmt.Errorf("%d AXIS_DESCR for type %s", len(c.axisDescr), c.Type))
 		}
 	}
 	names = names[:0]
@@ -98,7 +102,7 @@ func (m *Module) UnresolvedReferences() []error {
 	sort.Strings(names)
 	for _, n := range names {
 		ap := m.AxisPts[n]
-		obj := "AXIS_PTS " + n
+		obj := func(err error) error { return objectError("AXIS_PTS", n, err) }
 		layout(obj, ap.depositIdent)
 		conv(obj, ap.conversion)
 	}

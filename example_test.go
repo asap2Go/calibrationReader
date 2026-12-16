@@ -1,6 +1,7 @@
 package calibrationReader_test
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -158,6 +159,31 @@ func ExampleCalibrationData_SaveData() {
 	// records rewritten: 6
 	// ASAM.C.SCALAR.UBYTE.IDENTICAL = 42
 	// CHARACTERISTIC ASAM.C.SCALAR.UBYTE.IDENTICAL: element 0: 300 is outside the limits [0, 256]
+}
+
+// The errors say which object they are about and why, without the text
+// having to be read.
+func Example_errors() {
+	cd, _ := calibrationReader.ReadCalibration(demoA2L, demoHex)
+	m, _ := cd.Module()
+
+	err := m.WritePhys("ASAM.C.SCALAR.UBYTE.IDENTICAL", cd.Memory, []float64{300}, a2l.WriteOptions{})
+	var oe *a2l.ObjectError
+	if errors.As(err, &oe) {
+		fmt.Println(oe.Kind, oe.Name, "-", oe.Err)
+	}
+	fmt.Println(errors.Is(err, a2l.ErrOutOfLimits), errors.Is(err, a2l.ErrReadOnly))
+
+	_, err = cd.ReadValues("NO.SUCH.OBJECT")
+	fmt.Println(errors.Is(err, a2l.ErrNotFound))
+
+	_, err = calibrationReader.ReadDataFile("testing/ASAP2_Demo_V171.cdfx")
+	fmt.Println(errors.Is(err, calibrationReader.ErrUnsupportedFile))
+	// Output:
+	// CHARACTERISTIC ASAM.C.SCALAR.UBYTE.IDENTICAL - element 0: 300 is outside the limits [0, 256]
+	// true false
+	// true
+	// true
 }
 
 // Check that the data file belongs to the A2L before trusting the values.

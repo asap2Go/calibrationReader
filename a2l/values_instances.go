@@ -133,7 +133,7 @@ func (m *Module) expandInstances() {
 		in := m.instances[name]
 		addr, err := parseAddress(in.address)
 		if err != nil {
-			m.instanceErrors = append(m.instanceErrors, fmt.Errorf("INSTANCE %s: %w", name, err))
+			m.instanceErrors = append(m.instanceErrors, objectError("INSTANCE", name, err))
 			continue
 		}
 		path := addrPath{{add: addr}}
@@ -146,7 +146,12 @@ func (m *Module) expandInstances() {
 }
 
 func (x *expander) fail(format string, a ...interface{}) {
-	x.m.instanceErrors = append(x.m.instanceErrors, fmt.Errorf("INSTANCE %s: "+format, append([]interface{}{x.instName}, a...)...))
+	x.failWith(fmt.Errorf(format, a...))
+}
+
+// failWith notes an error of the instance being expanded.
+func (x *expander) failWith(err error) {
+	x.m.instanceErrors = append(x.m.instanceErrors, objectError("INSTANCE", x.instName, err))
 }
 
 type typedefRef struct {
@@ -218,7 +223,7 @@ func (m *Module) stride(td typedefRef) (uint32, error) {
 	case td.axis != nil:
 		li, ok := m.layout(td.axis.recordLayout)
 		if !ok {
-			return 0, fmt.Errorf("record layout %q not found", td.axis.recordLayout)
+			return 0, because(ErrNotFound, "record layout %q not found", td.axis.recordLayout)
 		}
 		return recordSize(li, 0, [5]int{int(td.axis.maxAxisPoints)}, nil), nil
 	}
@@ -234,7 +239,7 @@ func (x *expander) node(name, parent, typeName string, path addrPath, dims []int
 	}
 	td, ok := x.m.typedef(typeName)
 	if !ok {
-		x.fail("%s: type definition %q not found", name, typeName)
+		x.failWith(because(ErrNotFound, "%s: type definition %q not found", name, typeName))
 		return
 	}
 	if len(dims) > 0 {
@@ -600,7 +605,7 @@ func measurementFromTypedef(name string, t *typeDefMeasurement) measurement {
 func (m *Module) characteristicSize(c *Characteristic) (uint32, error) {
 	li, ok := m.layout(c.Deposit)
 	if !ok {
-		return 0, fmt.Errorf("record layout %q not found", c.Deposit)
+		return 0, because(ErrNotFound, "record layout %q not found", c.Deposit)
 	}
 	if c.Type == ASCII {
 		n := int(c.number.number)

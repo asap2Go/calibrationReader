@@ -1009,7 +1009,7 @@ func (m *Module) alternateCurvesRow(name string, c *Characteristic, mem Memory) 
 		cc := m.Characteristics[n]
 		li, ok := m.layout(cc.Deposit)
 		if !ok {
-			return 0, fmt.Errorf("record layout %q of %s not found", cc.Deposit, n)
+			return 0, because(ErrNotFound, "record layout %q of %s not found", cc.Deposit, n)
 		}
 		addr, err := m.objectAddress(n, cc.Address, mem)
 		if err != nil {
@@ -1088,7 +1088,7 @@ func (m *Module) ReadValues(name string, mem Memory) (CalibrationValues, error) 
 	if _, ok := m.blobs[name]; ok {
 		return m.ReadBlob(name, mem)
 	}
-	return CalibrationValues{}, fmt.Errorf("no CHARACTERISTIC, AXIS_PTS or BLOB named %q", name)
+	return CalibrationValues{}, because(ErrNotFound, "no CHARACTERISTIC, AXIS_PTS or BLOB named %q", name)
 }
 
 // CalibrationObjectNames lists all CHARACTERISTIC, AXIS_PTS and BLOB identifiers (sorted).
@@ -1109,21 +1109,24 @@ func (m *Module) CalibrationObjectNames() []string {
 
 // ReadBlob reads the raw bytes of a BLOB.
 func (m *Module) ReadBlob(name string, mem Memory) (CalibrationValues, error) {
-	b := m.blobs[name]
+	b, ok := m.blobs[name]
+	if !ok {
+		return CalibrationValues{}, notFound("BLOB", name)
+	}
 	addr, err := m.objectAddress(name, b.address, mem)
 	if err != nil {
-		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
+		return CalibrationValues{}, objectError("BLOB", name, err)
 	}
 	if b.addressTypeSet && b.addressType != DIRECT {
 		align := m.alignments(nil)
 		r := &memReader{mem: mem, align: &align, order: m.byteOrder(ByteOrder{}), pos: addr}
 		if addr, err = r.readPointer(b.addressType); err != nil {
-			return CalibrationValues{}, err
+			return CalibrationValues{}, objectError("BLOB", name, err)
 		}
 	}
 	data, err := mem.ReadBytes(addr, b.size)
 	if err != nil {
-		return CalibrationValues{}, fmt.Errorf("blob %s: %w", name, err)
+		return CalibrationValues{}, objectError("BLOB", name, err)
 	}
 	data = append([]byte(nil), data...) // do not hand out memory of the image
 	return CalibrationValues{Name: name, Kind: "BLOB", Dims: []int{int(b.size)}, Bytes: data}, nil
@@ -1139,25 +1142,25 @@ func (m *Module) ReadAxisPts(name string, mem Memory) (CalibrationValues, error)
 func (m *Module) readAxisPts(name string, mem Memory, trace *[]valueLoc) (CalibrationValues, error) {
 	ap, ok := m.AxisPts[name]
 	if !ok {
-		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %q not found", name)
+		return CalibrationValues{}, notFound("AXIS_PTS", name)
 	}
 	li, ok := m.layout(ap.depositIdent)
 	if !ok {
-		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: record layout %q not found", name, ap.depositIdent)
+		return CalibrationValues{}, objectError("AXIS_PTS", name, because(ErrNotFound, "record layout %q not found", ap.depositIdent))
 	}
 	addr, err := m.objectAddress(name, ap.address, mem)
 	if err != nil {
-		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
+		return CalibrationValues{}, objectError("AXIS_PTS", name, err)
 	}
 	maxPts := [5]int{int(ap.maxAxisPoints)}
 	res, err := m.walk(li, mem, addr, m.byteOrder(ap.byteOrder), [5]ByteOrderEnum{}, 0, func(int) int { return -1 }, maxPts, nil, 0, trace)
 	if err != nil {
-		return CalibrationValues{}, fmt.Errorf("AXIS_PTS %s: %w", name, err)
+		return CalibrationValues{}, objectError("AXIS_PTS", name, err)
 	}
 	cv := CalibrationValues{Name: name, Kind: "AXIS_PTS", DataType: li.axisDataType(0)}
 	if trace != nil {
 		if res.rescale != nil {
-			return cv, fmt.Errorf("AXIS_PTS %s: rescale axes cannot be written", name)
+			return cv, objectErrorf("AXIS_PTS", name, "rescale axes cannot be written")
 		}
 		cv.Raw = res.axisRaw[0]
 		cv.Dims = []int{len(cv.Raw)}
@@ -1168,7 +1171,7 @@ func (m *Module) readAxisPts(name string, mem Memory, trace *[]valueLoc) (Calibr
 		for _, p := range res.rescale {
 			ph, _, _, err := m.ConvertToPhys(ap.conversion, p[0])
 			if err != nil {
-				return cv, err
+				return cv, objectError("AXIS_PTS", name, err)
 			}
 			cv.Raw = append(cv.Raw, p[0], p[1])
 			cv.Phys = append(cv.Phys, ph, p[1])
@@ -1185,7 +1188,7 @@ func (m *Module) readAxisPts(name string, mem Memory, trace *[]valueLoc) (Calibr
 		cv.Raw = undoDifference(cv.Raw)
 	}
 	if cv.Phys, cv.Text, err = m.convertAll(ap.conversion, cv.Raw); err != nil {
-		return cv, fmt.Errorf("AXIS_PTS %s: %w", name, err)
+		return cv, objectError("AXIS_PTS", name, err)
 	}
 	return cv, nil
 }
@@ -1279,10 +1282,10 @@ func (m *Module) readCharacteristic(name string, mem Memory, depth int) (Calibra
 func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *[]valueLoc) (CalibrationValues, error) {
 	c, ok := m.Characteristics[name]
 	if !ok {
-		return CalibrationValues{}, fmt.Errorf("CHARACTERISTIC %q not found", name)
+		return CalibrationValues{}, notFound("CHARACTERISTIC", name)
 	}
 	if depth > 8 {
-		return CalibrationValues{}, fmt.Errorf("CHARACTERISTIC %s: reference depth exceeded", name)
+		return CalibrationValues{}, objectErrorf("CHARACTERISTIC", name, "reference depth exceeded")
 	}
 	cv := CalibrationValues{Name: name, Kind: string(c.Type)}
 	if len(c.virtualCharacteristic) > 0 && c.virtualCharacteristic[0].formulaSet {
@@ -1290,12 +1293,12 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 	}
 	li, ok := m.layout(c.Deposit)
 	if !ok {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %q not found", name, c.Deposit)
+		return cv, objectError("CHARACTERISTIC", name, because(ErrNotFound, "record layout %q not found", c.Deposit))
 	}
 	cv.DataType = string(li.rl.FncValues.Datatype)
 	addr, err := m.objectAddress(name, c.Address, mem)
 	if err != nil {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+		return cv, objectError("CHARACTERISTIC", name, err)
 	}
 	order := m.byteOrder(c.byteOrder)
 
@@ -1309,7 +1312,7 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 		}
 		b, err := mem.ReadBytes(addr, uint32(n))
 		if err != nil {
-			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+			return cv, objectError("CHARACTERISTIC", name, err)
 		}
 		b = append([]byte(nil), b...) // do not hand out memory of the image
 		cv.String, cv.Bytes = decodeString(b, c.encoding, order)
@@ -1333,11 +1336,11 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 			valBlk = []int{int(c.number.number)}
 		}
 		if len(valBlk) == 0 {
-			return cv, fmt.Errorf("CHARACTERISTIC %s: VAL_BLK without MATRIX_DIM/NUMBER", name)
+			return cv, objectErrorf("CHARACTERISTIC", name, "VAL_BLK without MATRIX_DIM/NUMBER")
 		}
 	}
 	if len(c.axisDescr) < ndims {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: %d AXIS_DESCR for %s", name, len(c.axisDescr), c.Type)
+		return cv, objectErrorf("CHARACTERISTIC", name, "%d AXIS_DESCR for %s", len(c.axisDescr), c.Type)
 	}
 
 	// resolve axes whose number of points does not come from this record
@@ -1354,7 +1357,7 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 			ref := ad.axisPtsRef.axisPoints
 			ax, err := m.ReadAxisPts(ref, mem)
 			if err != nil {
-				return cv, fmt.Errorf("CHARACTERISTIC %s: COM_AXIS: %w", name, err)
+				return cv, objectErrorf("CHARACTERISTIC", name, "COM_AXIS: %w", err)
 			}
 			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Raw: ax.Raw, Phys: ax.Phys, Text: ax.Text, DataType: ax.DataType}
 			known[d] = len(ax.Raw)
@@ -1363,7 +1366,7 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 			ref := ad.curveAxisRef.curveAxis
 			cu, err := m.readCharacteristic(ref, mem, depth+1)
 			if err != nil {
-				return cv, fmt.Errorf("CHARACTERISTIC %s: CURVE_AXIS: %w", name, err)
+				return cv, objectErrorf("CHARACTERISTIC", name, "CURVE_AXIS: %w", err)
 			}
 			axes[d] = AxisValues{Attribute: string(ad.attribute), Ref: ref, Phys: cu.Phys, Text: cu.Text}
 			known[d] = len(cu.Phys)
@@ -1388,15 +1391,15 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 	var curvesRow uint32
 	if li.rl.FncValues.IndexMode == AlternateCurves {
 		if curvesRow, err = m.alternateCurvesRow(name, &c, mem); err != nil {
-			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+			return cv, objectError("CHARACTERISTIC", name, err)
 		}
 	}
 	res, err := m.walk(li, mem, addr, order, axisOrder, ndims, func(d int) int { return known[d] }, maxPts, valBlk, curvesRow, trace)
 	if err != nil {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+		return cv, objectError("CHARACTERISTIC", name, err)
 	}
 	if !res.fncFound {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: record layout %s has no FNC_VALUES", name, li.rl.Name)
+		return cv, objectErrorf("CHARACTERISTIC", name, "record layout %s has no FNC_VALUES", li.rl.Name)
 	}
 	cv.Dims, cv.Raw = res.dims, res.fncRaw
 	cv.decreasing = ndims == 1 && res.axisDecr[0]
@@ -1420,11 +1423,11 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 	cv.LowerLimit, cv.UpperLimit, cv.LimitsSet = pickLimits(c.lowerLimit, c.upperLimit, c.lowerLimitSet && c.upperLimitSet, c.extendedLimits)
 	if c.bitMask.maskSet {
 		if err := applyBitMask(cv.Raw, c.bitMask.mask, li.rl.FncValues.Datatype); err != nil {
-			return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+			return cv, objectError("CHARACTERISTIC", name, err)
 		}
 	}
 	if cv.Phys, cv.Text, err = m.convertAll(c.conversion, cv.Raw); err != nil {
-		return cv, fmt.Errorf("CHARACTERISTIC %s: %w", name, err)
+		return cv, objectError("CHARACTERISTIC", name, err)
 	}
 
 	for d := 0; d < ndims; d++ {
@@ -1450,20 +1453,20 @@ func (m *Module) readCharacteristicT(name string, mem Memory, depth int, trace *
 				case res.shift[d] != nil:
 					ax.Raw = linspace(off, math.Pow(2, *res.shift[d]), n)
 				default:
-					return cv, fmt.Errorf("CHARACTERISTIC %s: FIX_AXIS %s without parameters", name, axisSuffix[d])
+					return cv, objectErrorf("CHARACTERISTIC", name, "FIX_AXIS %s without parameters", axisSuffix[d])
 				}
 			}
 		case resAxis:
 			ap, err := m.ReadAxisPts(ax.Ref, mem)
 			if err != nil {
-				return cv, fmt.Errorf("CHARACTERISTIC %s: RES_AXIS: %w", name, err)
+				return cv, objectErrorf("CHARACTERISTIC", name, "RES_AXIS: %w", err)
 			}
 			ax.Raw = rescaleAxis(ap.RescalePairs, res.dims[d])
 		case comAxis, curveAxis:
 			continue
 		}
 		if ax.Phys, ax.Text, err = m.convertAll(ad.conversion, ax.Raw); err != nil {
-			return cv, fmt.Errorf("CHARACTERISTIC %s: axis %s: %w", name, axisSuffix[d], err)
+			return cv, objectErrorf("CHARACTERISTIC", name, "axis %s: %w", axisSuffix[d], err)
 		}
 	}
 	for d := 0; d < ndims; d++ {
@@ -1592,7 +1595,7 @@ func (m *Module) evalVirtual(c Characteristic, mem Memory, depth int) (Calibrati
 	for i, ref := range vc.characteristic {
 		in, err := m.readCharacteristic(ref, mem, depth+1)
 		if err != nil {
-			return CalibrationValues{}, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
+			return CalibrationValues{}, objectErrorf("CHARACTERISTIC", c.Name, "VIRTUAL_CHARACTERISTIC: %w", err)
 		}
 		env.Vars["X"+strconv.Itoa(i+1)] = in.Phys
 		if len(in.Phys) > n {
@@ -1605,13 +1608,13 @@ func (m *Module) evalVirtual(c Characteristic, mem Memory, depth int) (Calibrati
 	cv := CalibrationValues{Name: c.Name, Kind: string(c.Type), Dims: dims, Axes: axes, Phys: make([]float64, n)}
 	f, err := m.formula(vc.formula)
 	if err != nil {
-		return cv, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
+		return cv, objectErrorf("CHARACTERISTIC", c.Name, "VIRTUAL_CHARACTERISTIC: %w", err)
 	}
 	for k := 0; k < n; k++ {
 		env.Index = k
 		v, err := f.Eval(env)
 		if err != nil {
-			return cv, fmt.Errorf("VIRTUAL_CHARACTERISTIC %s: %w", c.Name, err)
+			return cv, objectErrorf("CHARACTERISTIC", c.Name, "VIRTUAL_CHARACTERISTIC: %w", err)
 		}
 		cv.Phys[k] = v
 	}

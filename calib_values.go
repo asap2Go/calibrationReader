@@ -11,7 +11,7 @@ import (
 // dataMemory returns the memory image as a2l.Memory.
 func (cd *CalibrationData) dataMemory() (a2l.Memory, error) {
 	if cd.Memory == nil {
-		return nil, fmt.Errorf("no data file loaded")
+		return nil, ErrNoDataFile
 	}
 	return cd.Memory, nil
 }

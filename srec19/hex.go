@@ -1,7 +1,7 @@
 package srec19
 
 import (
-	"errors"
+	"fmt"
 	"log/slog"
 	"runtime"
 	"unsafe"
@@ -32,7 +32,7 @@ func readFileToString(filepath string, log *slog.Logger) (string, error) {
 	bytesString, err := fastio.ReadFile(filepath)
 	if err != nil {
 		log.Error("could not read file", "path", filepath, "err", err)
-		err = errors.New("could not read file")
+		err = fmt.Errorf("could not read file: %w", err)
 	}
 	//view the bytes as string without copying the whole file
 	return bytesToString(bytesString), err
