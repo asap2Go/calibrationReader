@@ -515,7 +515,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.AxisPts4.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and AxisPts4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.AxisPts4.Position] = "AxisPts4"
@@ -525,7 +525,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.AxisPts5.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and AxisPts5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.AxisPts5.Position] = "AxisPts5"
@@ -535,7 +535,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.AxisPtsX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and AxisPtsX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.AxisPtsX.Position] = "AxisPtsX"
@@ -545,7 +545,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.AxisPtsY.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and AxisPtsY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.AxisPtsY.Position] = "AxisPtsY"
@@ -555,7 +555,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.AxisPtsZ.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and AxisPtsZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.AxisPtsZ.Position] = "AxisPtsZ"
@@ -565,7 +565,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.AxisRescaleX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and AxisRescaleX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.AxisRescaleX.Position] = "AxisRescaleX"
@@ -575,7 +575,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.DistOp4.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and DistOp4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.DistOp4.Position] = "DistOp4"
@@ -585,7 +585,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.DistOp5.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and DistOp5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.DistOp5.Position] = "DistOp5"
@@ -595,7 +595,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.DistOpX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and DistOpX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.DistOpX.Position] = "DistOpX"
@@ -605,7 +605,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.DistOpY.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and DistOpY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.DistOpY.Position] = "DistOpY"
@@ -615,7 +615,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.DistOpZ.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and DistOpZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.DistOpZ.Position] = "DistOpZ"
@@ -625,7 +625,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.FncValues.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and FncValues")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.FncValues.Position] = "FncValues"
@@ -635,7 +635,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.Identification.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and Identification")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.Identification.Position] = "Identification"
@@ -645,7 +645,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.NoAxisPts4.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and NoAxisPts4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.NoAxisPts4.Position] = "NoAxisPts4"
@@ -655,7 +655,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.NoAxisPts5.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and NoAxisPts5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.NoAxisPts5.Position] = "NoAxisPts5"
@@ -665,7 +665,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.NoAxisPtsX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and NoAxisPtsX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.NoAxisPtsX.Position] = "NoAxisPtsX"
@@ -675,7 +675,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.NoAxisPtsY.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and NoAxisPtsY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.NoAxisPtsY.Position] = "NoAxisPtsY"
@@ -685,7 +685,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.NoAxisPtsZ.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and NoAxisPtsZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.NoAxisPtsZ.Position] = "NoAxisPtsZ"
@@ -695,7 +695,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.NoRescaleX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and NoRescaleX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.NoRescaleX.Position] = "NoRescaleX"
@@ -705,7 +705,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.Offset4.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and Offset4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.Offset4.Position] = "Offset4"
@@ -715,7 +715,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.Offset5.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and Offset5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.Offset5.Position] = "Offset5"
@@ -725,7 +725,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.OffsetX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and OffsetX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.OffsetX.Position] = "OffsetX"
@@ -735,7 +735,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.OffsetY.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and OffsetY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.OffsetY.Position] = "OffsetY"
@@ -745,7 +745,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.OffsetZ.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and OffsetZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.OffsetZ.Position] = "OffsetZ"
@@ -755,7 +755,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.Reserved.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and Reserved")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.Reserved.Position] = "Reserved"
@@ -765,7 +765,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.RipAddr4.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and RipAddr4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.RipAddr4.Position] = "RipAddr4"
@@ -775,7 +775,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.RipAddr5.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and RipAddr5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.RipAddr5.Position] = "RipAddr5"
@@ -785,7 +785,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.RipAddrX.position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and RipAddrX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.RipAddrX.position] = "RipAddrX"
@@ -795,7 +795,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.RipAddrY.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and RipAddrY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.RipAddrY.Position] = "RipAddrY"
@@ -805,7 +805,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.RipAddrZ.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and RipAddrZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.RipAddrZ.Position] = "RipAddrZ"
@@ -815,7 +815,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.RipAddrW.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and RipAddrW")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.RipAddrW.Position] = "RipAddrW"
@@ -825,7 +825,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.ShiftOp4.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and ShiftOp4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.ShiftOp4.Position] = "ShiftOp4"
@@ -835,7 +835,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.ShiftOp5.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and ShiftOp5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.ShiftOp5.Position] = "ShiftOp5"
@@ -845,7 +845,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.ShiftOpX.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and ShiftOpX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.ShiftOpX.Position] = "ShiftOpX"
@@ -855,7 +855,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.ShiftOpY.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and ShiftOpY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.ShiftOpY.Position] = "ShiftOpY"
@@ -865,7 +865,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.ShiftOpZ.Position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and ShiftOpZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.ShiftOpZ.Position] = "ShiftOpZ"
@@ -875,7 +875,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.SrcAddr4.position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and SrcAddr4")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.SrcAddr4.position] = "SrcAddr4"
@@ -885,7 +885,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.SrcAddr5.position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and SrcAddr5")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.SrcAddr5.position] = "SrcAddr5"
@@ -895,7 +895,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.SrcAddrX.position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and SrcAddrX")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.SrcAddrX.position] = "SrcAddrX"
@@ -905,7 +905,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.SrcAddrY.position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and SrcAddrY")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.SrcAddrY.position] = "SrcAddrY"
@@ -915,7 +915,7 @@ func (rl *RecordLayout) GetRecordLayoutRelativePositions() (map[uint16]string, e
 		field, exists := order[rl.SrcAddrZ.position]
 		if exists {
 			err = errors.New("position set twice in RecordLayout " + rl.Name + " for " + field + " and SrcAddrZ")
-			log.Error("recordLayout relative positions could not be determined", "err", err)
+			defaultLog.Get().Error("recordLayout relative positions could not be determined", "err", err)
 			return order, err
 		}
 		order[rl.SrcAddrZ.position] = "SrcAddrZ"
@@ -931,286 +931,286 @@ func (rl *RecordLayout) GetDatatypeByFieldName(name string) (DataTypeEnum, error
 	case "AxisPtsX":
 		if !rl.AxisPtsX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.AxisPtsX.Datatype, nil
 	case "AxisPtsY":
 		if !rl.AxisPtsY.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.AxisPtsY.Datatype, nil
 	case "AxisPtsZ":
 		if !rl.AxisPtsZ.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.AxisPtsZ.Datatype, nil
 	case "AxisPts4":
 		if !rl.AxisPts4.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.AxisPts4.Datatype, nil
 	case "AxisPts5":
 		if !rl.AxisPts5.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.AxisPts5.Datatype, nil
 	case "AxisRescaleX":
 		if !rl.AxisRescaleX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.AxisRescaleX.Datatype, nil
 	case "DistOpX":
 		if !rl.DistOpX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.DistOpX.Datatype, nil
 	case "DistOpY":
 		if !rl.DistOpY.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.DistOpY.Datatype, nil
 	case "DistOpZ":
 		if !rl.DistOpZ.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.DistOpZ.Datatype, nil
 	case "DistOp4":
 		if !rl.DistOp4.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.DistOp4.Datatype, nil
 	case "DistOp5":
 		if !rl.DistOp5.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.DistOp5.Datatype, nil
 	case "FncValues":
 		if !rl.FncValues.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.FncValues.Datatype, nil
 	case "Identification":
 		if !rl.Identification.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.Identification.Datatype, nil
 	case "NoAxisPtsX":
 		if !rl.NoAxisPtsX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.NoAxisPtsX.Datatype, nil
 	case "NoAxisPtsY":
 		if !rl.NoAxisPtsY.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.NoAxisPtsY.Datatype, nil
 	case "NoAxisPtsZ":
 		if !rl.NoAxisPtsZ.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.NoAxisPtsZ.Datatype, nil
 	case "NoAxisPts4":
 		if !rl.NoAxisPts4.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.NoAxisPts4.Datatype, nil
 	case "NoAxisPts5":
 		if !rl.NoAxisPts5.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.NoAxisPts5.Datatype, nil
 	case "NoRescaleX":
 		if !rl.NoRescaleX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.NoRescaleX.Datatype, nil
 	case "OffsetX":
 		if !rl.OffsetX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.OffsetX.Datatype, nil
 	case "OffsetY":
 		if !rl.OffsetY.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.OffsetY.Datatype, nil
 	case "OffsetZ":
 		if !rl.OffsetZ.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.OffsetZ.Datatype, nil
 	case "Offset4":
 		if !rl.Offset4.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.Offset4.Datatype, nil
 	case "Offset5":
 		if !rl.Offset5.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.Offset5.Datatype, nil
 	case "RipAddrW":
 		if !rl.RipAddrW.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.RipAddrW.Datatype, nil
 	case "RipAddrX":
 		if !rl.RipAddrX.datatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.RipAddrX.datatype, nil
 	case "RipAddrY":
 		if !rl.RipAddrY.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.RipAddrY.Datatype, nil
 	case "RipAddrZ":
 		if !rl.RipAddrZ.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.RipAddrZ.Datatype, nil
 	case "RipAddr4":
 		if !rl.RipAddr4.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.RipAddr4.Datatype, nil
 	case "RipAddr5":
 		if !rl.RipAddr5.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.RipAddr5.Datatype, nil
 	case "SrcAddrX":
 		if !rl.SrcAddrX.datatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.SrcAddrX.datatype, nil
 	case "SrcAddrY":
 		if !rl.SrcAddrY.datatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.SrcAddrY.datatype, nil
 	case "SrcAddrZ":
 		if !rl.SrcAddrZ.datatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.SrcAddrZ.datatype, nil
 	case "SrcAddr4":
 		if !rl.SrcAddr4.datatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.SrcAddr4.datatype, nil
 	case "SrcAddr5":
 		if !rl.SrcAddr5.datatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.SrcAddr5.datatype, nil
 	case "ShiftOpX":
 		if !rl.ShiftOpX.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.ShiftOpX.Datatype, nil
 	case "ShiftOpY":
 		if !rl.ShiftOpY.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.ShiftOpY.Datatype, nil
 	case "ShiftOpZ":
 		if !rl.ShiftOpZ.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.ShiftOpZ.Datatype, nil
 	case "ShiftOp4":
 		if !rl.ShiftOp4.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.ShiftOp4.Datatype, nil
 	case "ShiftOp5":
 		if !rl.ShiftOp5.DatatypeSet {
 			err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-			log.Error("could not get datatype", "err", err)
+			defaultLog.Get().Error("could not get datatype", "err", err)
 			return undefinedDatatype, err
 		}
 		return rl.ShiftOp5.Datatype, nil
 	default:
 		err := errors.New("no datatype set for " + name + " in record layout " + rl.Name)
-		log.Error("could not get datatype", "err", err)
+		defaultLog.Get().Error("could not get datatype", "err", err)
 		return undefinedDatatype, err
 	}
 }

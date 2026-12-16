@@ -35,12 +35,12 @@ func BenchmarkParseFromFile(b *testing.B) {
 		hexPath := "../testing/ASAP2_Demo_V171.hex"
 		h, err := ParseFromFile(hexPath)
 		if err != nil {
-			log.Error("failed parsing with error:", "err", err)
-			log.Debug("length of data in hex file: " + fmt.Sprint(h.Size()))
+			defaultLog.Get().Error("failed parsing with error:", "err", err)
+			defaultLog.Get().Debug("length of data in hex file: " + fmt.Sprint(h.Size()))
 		}
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
-		log.Warn("time for parsing ihex32 bench file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
+		defaultLog.Get().Warn("time for parsing ihex32 bench file: " + fmt.Sprint(elapsed.Milliseconds()) + "[ms]")
 	}
 }
 
@@ -65,7 +65,7 @@ func configureLogger() error {
 			return
 		}
 		options := &slog.HandlerOptions{Level: testLogLevel, AddSource: true}
-		log = slog.New(slog.NewTextHandler(io.MultiWriter(file, os.Stdout), options))
+		SetLogger(slog.New(slog.NewTextHandler(io.MultiWriter(file, os.Stdout), options)))
 	})
 	return testLog.err
 }

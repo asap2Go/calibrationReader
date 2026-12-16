@@ -28,7 +28,7 @@ func TestParallelDecodeErrors(t *testing.T) {
 		}
 		bad := strings.Join(lines[:at], "") + l[:len(l)-2] + sum + "\r\n" + strings.Join(lines[at+1:], "")
 		for w := 1; w <= 9; w++ {
-			if _, err := decodeTextWorkers(bad, w); err == nil {
+			if _, err := decodeText(bad, w, nil); err == nil {
 				t.Errorf("a wrong checksum in line %d is not seen by %d goroutines", at+1, w)
 			}
 		}
@@ -37,7 +37,7 @@ func TestParallelDecodeErrors(t *testing.T) {
 		}
 	}
 	for w := 1; w <= 9; w++ {
-		if _, err := decodeTextWorkers(text+lines[0], w); err == nil {
+		if _, err := decodeText(text+lines[0], w, nil); err == nil {
 			t.Errorf("an address given twice is not seen by %d goroutines", w)
 		}
 	}

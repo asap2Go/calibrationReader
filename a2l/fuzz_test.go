@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/asap2Go/calibrationReader/v2/internal/options"
 )
 
 // demoFile is the description file the fuzz targets take their first
@@ -48,8 +50,10 @@ func inModule(blocks ...string) string {
 }
 
 // parseText parses the text of a description file with one goroutine or
-// with several.
+// with several, with the logger and the number of goroutines that
+// SetLogger and SetParallelism set.
 func parseText(text string, parallel bool) (A2L, error) {
+	beginParse(options.Settings{})
 	tg, err := buildTokenGeneratorFromString(text)
 	if err != nil {
 		return A2L{}, err

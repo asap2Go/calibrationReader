@@ -36,7 +36,7 @@ func TestSkippedLinesAreWarnings(t *testing.T) {
 	parallelMinSize = 0
 	defer func() { parallelMinSize = old }()
 	for workers := 1; workers <= 6; workers++ {
-		im, err := decodeTextWorkers(text, workers)
+		im, err := decodeText(text, workers, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,10 +2,11 @@ package srec19
 
 import (
 	"errors"
-	"runtime"
+	"log/slog"
 	"strings"
 	"sync"
 
+	"github.com/asap2Go/calibrationReader/v2/internal/logging"
 	"github.com/asap2Go/calibrationReader/v2/memory"
 )
 
@@ -40,10 +41,11 @@ type decoder struct {
 	b     memory.Builder
 	notes memory.Notes // the lines that were skipped
 	buf   [256]byte
+	log   *slog.Logger // where skipped lines are reported
 }
 
-func newDecoder() *decoder {
-	return &decoder{}
+func newDecoder(log *slog.Logger) *decoder {
+	return &decoder{log: logging.Or(log)}
 }
 
 // addressLength returns the number of address bytes of an S-record type.
@@ -123,7 +125,7 @@ func (d *decoder) line(l string) error {
 // skip leaves a line out and notes why.
 func (d *decoder) skip(l string, reason string) error {
 	d.notes.Skip(reason)
-	log.Warn("skipping line of the S19 file: "+reason, "line", l)
+	d.log.Warn("skipping line of the S19 file: "+reason, "line", l)
 	return nil
 }
 
@@ -151,15 +153,12 @@ func dataHint(n int) int {
 	return n / 2
 }
 
-func decodeText(text string) (*memory.Image, error) {
-	return decodeTextWorkers(text, runtime.GOMAXPROCS(0))
-}
-
-// decodeTextWorkers decodes text, split into line aligned chunks for large
-// inputs. S-records carry absolute addresses, so the chunks are independent.
-func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
+// decodeText decodes text, split into line aligned chunks for at most
+// workers goroutines when it is large, and reports skipped lines to log.
+// S-records carry absolute addresses, so the chunks are independent.
+func decodeText(text string, workers int, log *slog.Logger) (*memory.Image, error) {
 	if workers < 2 || len(text) < parallelMinSize {
-		d := newDecoder()
+		d := newDecoder(log)
 		d.b.SetHint(dataHint(len(text)))
 		if err := d.lines(text); err != nil {
 			return nil, err
@@ -171,7 +170,7 @@ func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
 	errs := make([]error, len(chunks))
 	var wg sync.WaitGroup
 	for i := range chunks {
-		ds[i] = newDecoder()
+		ds[i] = newDecoder(log)
 		ds[i].b.SetHint(dataHint(len(chunks[i])))
 		wg.Add(1)
 		go func(i int) {

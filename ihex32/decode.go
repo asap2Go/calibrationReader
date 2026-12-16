@@ -2,10 +2,11 @@ package ihex32
 
 import (
 	"errors"
-	"runtime"
+	"log/slog"
 	"strings"
 	"sync"
 
+	"github.com/asap2Go/calibrationReader/v2/internal/logging"
 	"github.com/asap2Go/calibrationReader/v2/memory"
 )
 
@@ -48,10 +49,11 @@ type decoder struct {
 	head      memory.Builder
 	notes     memory.Notes // the lines that were skipped
 	buf       [256 + 5]byte
+	log       *slog.Logger // where skipped lines are reported
 }
 
-func newDecoder() *decoder {
-	return &decoder{baseKnown: true}
+func newDecoder(log *slog.Logger) *decoder {
+	return &decoder{baseKnown: true, log: logging.Or(log)}
 }
 
 // endOfFile is the character some tools write behind the last line of a
@@ -123,7 +125,7 @@ func (d *decoder) line(l string) error {
 // skip leaves a line out and notes why.
 func (d *decoder) skip(l string, reason string) error {
 	d.notes.Skip(reason)
-	log.Warn("skipping line of the hex file: "+reason, "line", l)
+	d.log.Warn("skipping line of the hex file: "+reason, "line", l)
 	return nil
 }
 
@@ -151,18 +153,15 @@ func dataHint(n int) int {
 	return n / 2
 }
 
-func decodeText(text string) (*memory.Image, error) {
-	return decodeTextWorkers(text, runtime.GOMAXPROCS(0))
-}
-
-// decodeTextWorkers decodes text, split into line aligned chunks for large
-// inputs. Each chunk is decoded on its own; the address base a chunk starts
+// decodeText decodes text, split into line aligned chunks for at most
+// workers goroutines when it is large, and reports skipped lines to log.
+// Each chunk is decoded on its own; the address base a chunk starts
 // with is the last base of the chunks before it, so data a chunk reads before
 // its first address record is shifted once all chunks are done. The result
 // is identical to a sequential decode.
-func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
+func decodeText(text string, workers int, log *slog.Logger) (*memory.Image, error) {
 	if workers < 2 || len(text) < parallelMinSize {
-		d := newDecoder()
+		d := newDecoder(log)
 		d.b.SetHint(dataHint(len(text)))
 		if err := d.lines(text); err != nil {
 			return nil, err
@@ -174,7 +173,7 @@ func decodeTextWorkers(text string, workers int) (*memory.Image, error) {
 	errs := make([]error, len(chunks))
 	var wg sync.WaitGroup
 	for i := range chunks {
-		d := newDecoder()
+		d := newDecoder(log)
 		d.baseKnown = i == 0
 		d.b.SetHint(dataHint(len(chunks[i])))
 		ds[i] = d

@@ -124,10 +124,11 @@ func run() error {
 		flag.Usage()
 		return fmt.Errorf("-a2l, -data, -out and at least one -set are required")
 	}
+	var logger *slog.Logger // nil logs nothing
 	if *verbose {
-		cr.SetLogger(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
+		logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	}
-	cd, err := cr.ReadCalibration(*a2lPath, *dataPath)
+	cd, err := cr.ReadCalibration(*a2lPath, *dataPath, cr.WithLogger(logger))
 	if err != nil {
 		return err
 	}

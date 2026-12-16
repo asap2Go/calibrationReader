@@ -196,9 +196,10 @@ func TestNoValueIsLost(t *testing.T) {
 // silent turns the log of the package off for a test that makes the
 // parser fail on purpose, many times.
 func silent(t testing.TB) {
-	old := log
+	old, parsing := defaultLog.Get(), log
 	SetLogger(nil)
-	t.Cleanup(func() { SetLogger(old) })
+	log = defaultLog.Get()
+	t.Cleanup(func() { SetLogger(old); log = parsing })
 }
 
 // A block that is cut off is refused, wherever it is cut: at the end of
@@ -251,7 +252,7 @@ func TestCutBlocksAreRefused(t *testing.T) {
 // refuse the file.
 func TestBrokenBlocksAreRefusedInParallel(t *testing.T) {
 	silent(t)
-	before := numProc
+	before := int(parallelism.Load())
 	SetParallelism(4)
 	defer SetParallelism(before)
 	// what has no values of its own in a fixed order

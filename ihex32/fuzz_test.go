@@ -31,14 +31,14 @@ func sound(im *memory.Image) error {
 // line and fails when the three ways disagree. It returns the image, nil
 // for a text that is refused.
 func decodedAlike(t *testing.T, text string, pieces uint8) *memory.Image {
-	want, errWant := decodeTextWorkers(text, 1)
+	want, errWant := decodeText(text, 1, nil)
 	if errWant == nil {
 		if err := sound(want); err != nil {
 			t.Fatal(err)
 		}
 	}
 	workers := 2 + int(pieces%7)
-	got, err := decodeTextWorkers(text, workers)
+	got, err := decodeText(text, workers, nil)
 	if (err == nil) != (errWant == nil) {
 		t.Fatalf("in one piece: %v, in %d pieces: %v", errWant, workers, err)
 	}
@@ -67,7 +67,7 @@ func everyPiece(f *testing.F) {
 
 // firstLines returns the first lines of a file, "" if it is not there.
 func firstLines(path string, n int) string {
-	text, err := readFileToString(path)
+	text, err := readFileToString(path, defaultLog.Get())
 	if err != nil {
 		return ""
 	}

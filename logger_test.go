@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -139,4 +140,47 @@ func TestLogToFile(t *testing.T) {
 	if _, err := LogToFile(filepath.Join(t.TempDir(), "no such folder", "reader.log")); err == nil {
 		t.Error("a log file in a folder that is not there is no error")
 	}
+}
+
+// A logger given to a call gets what the readers of both files report, the
+// default logger nothing; nil keeps the call silent. SetLogger may change
+// the default while other goroutines read files.
+func TestWithLogger(t *testing.T) {
+	fallback, fallbackBuf := logged(slog.LevelWarn)
+	SetLogger(fallback)
+	defer SetLogger(nil)
+	given, givenBuf := logged(slog.LevelWarn)
+	damaged := filepath.Join(t.TempDir(), "damaged.s19")
+	if err := os.WriteFile(damaged, []byte("S107100001020304DE\ncut here\nS9030000FC\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadCalibration("testing/ASAP2_Demo_V171_allKeywords.a2l", damaged, WithLogger(given), WithParallelism(2)); err != nil {
+		t.Fatal(err)
+	}
+	if text := givenBuf.String(); !strings.Contains(text, "duplicate object names") || !strings.Contains(text, `line="cut here"`) || fallbackBuf.Len() != 0 {
+		t.Errorf("the logger of the call got %.300q, the default %.300q", text, fallbackBuf.String())
+	}
+	givenBuf.Reset()
+	if _, err := ReadDescription("testing/does_not_exist.a2l", WithLogger(given)); err == nil || !strings.Contains(givenBuf.String(), "level=ERROR") {
+		t.Errorf("a description file that is not there: %v, logged %.300q", err, givenBuf.String())
+	}
+	givenBuf.Reset()
+	if _, err := ReadDataFile(damaged, WithLogger(nil), Option{}); err != nil || fallbackBuf.Len() != 0 {
+		t.Errorf("WithLogger(nil): %v, the default got %.300q", err, fallbackBuf.String())
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			if i%2 == 0 {
+				SetLogger(fallback)
+				return
+			}
+			if _, err := ReadCalibration("testing/ASAP2_Demo_V171.a2l", "testing/ASAP2_Demo_V171.hex", WithParallelism(i)); err != nil {
+				t.Error(err)
+			}
+		}(i)
+	}
+	wg.Wait()
 }

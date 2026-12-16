@@ -46,19 +46,20 @@ func run() int {
 	measurements := flag.Bool("measurements", false, "print conversion, unit and format of all MEASUREMENTs (needs only -a2l)")
 	ifData := flag.Bool("ifdata", false, "print the IF_DATA blocks of the module and its memory segments, structured along the A2ML block (needs only -a2l)")
 	flag.Parse()
-	a2l.SetParallelism(*workers)
+	var logger *slog.Logger // nil logs nothing
 	if *verbose {
-		cr.SetLogger(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
+		logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	}
+	descriptionOnly := []a2l.Option{a2l.WithLogger(logger), a2l.WithParallelism(*workers)}
 	if *measurements {
-		if err := printMeasurements(*a2lPath); err != nil {
+		if err := printMeasurements(*a2lPath, descriptionOnly...); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		return 0
 	}
 	if *ifData {
-		if err := printIfData(*a2lPath); err != nil {
+		if err := printIfData(*a2lPath, descriptionOnly...); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -95,7 +96,7 @@ func run() int {
 		return 2
 	}
 	t0 := time.Now()
-	cd, err := cr.ReadCalibration(*a2lPath, *dataPath)
+	cd, err := cr.ReadCalibration(*a2lPath, *dataPath, cr.WithLogger(logger), cr.WithParallelism(*workers))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -159,11 +160,11 @@ func run() int {
 }
 
 // printMeasurements writes the MeasurementInfo of every MEASUREMENT as JSON.
-func printMeasurements(a2lPath string) error {
+func printMeasurements(a2lPath string, opts ...a2l.Option) error {
 	if a2lPath == "" {
 		return fmt.Errorf("-measurements needs -a2l")
 	}
-	a, err := a2l.ParseFromFile(a2lPath)
+	a, err := a2l.ReadFile(a2lPath, opts...)
 	if err != nil {
 		return err
 	}
@@ -195,11 +196,11 @@ type ifDataOut struct {
 
 // printIfData prints the interface description of the first module: the
 // IF_DATA blocks of the module and of its memory segments.
-func printIfData(a2lPath string) error {
+func printIfData(a2lPath string, opts ...a2l.Option) error {
 	if a2lPath == "" {
 		return fmt.Errorf("-ifdata needs -a2l")
 	}
-	a, err := a2l.ParseFromFile(a2lPath)
+	a, err := a2l.ReadFile(a2lPath, opts...)
 	if err != nil {
 		return err
 	}

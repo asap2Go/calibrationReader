@@ -39,7 +39,6 @@ func command(t *testing.T, args ...string) (string, int) {
 		os.Args, flag.CommandLine, os.Stdout, os.Stderr, runtime.MemProfileRate = oldArgs, oldFlags, oldOut, oldErr, oldRate
 		out.Close()
 		null.Close()
-		a2l.SetParallelism(0)
 	}()
 	os.Args = append([]string{"a2lvalues"}, args...)
 	flag.CommandLine = flag.NewFlagSet("a2lvalues", flag.ContinueOnError)

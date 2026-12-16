@@ -8,11 +8,13 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unsafe"
 
 	"github.com/asap2Go/calibrationReader/v2/internal/fastio"
+	"github.com/asap2Go/calibrationReader/v2/internal/options"
 )
 
 var (
@@ -20,26 +22,45 @@ var (
 	//will be automatically deactivated if the tokenizer recognizes that multiple modules are present.
 	//deactivate for debugging.
 	useMultithreading = true
-	//numProc is used to set the amount of goroutines in case useMultithreading is true.
-	//It defaults to 2 per usable logical CPU (GOMAXPROCS); see SetParallelism.
+	//numProc is the number of goroutines of the file being parsed (see
+	//WithParallelism and SetParallelism).
 	numProc = defaultParallelism()
 	//parsing guards the tokens, which are package variables: one file is
-	//parsed at a time, a second call waits.
+	//parsed at a time, a second call waits. The logger and the number of
+	//goroutines of that file (log, numProc) are part of this state.
 	parsing sync.Mutex
+	//parallelism is the number of goroutines set with SetParallelism, 0
+	//for the default. It is read when a file starts, so it is atomic.
+	parallelism atomic.Int64
 )
 
 func defaultParallelism() int {
+	if n := parallelism.Load(); n > 0 {
+		return int(n)
+	}
 	return runtime.GOMAXPROCS(0) * 2
 }
 
 // SetParallelism sets the number of goroutines the parser uses for the
-// parallel tokenizer and module parser. n <= 0 restores the default.
-// It must not be called while a file is being parsed.
+// parallel tokenizer and module parser of the calls that do not bring
+// their own with WithParallelism. n <= 0 restores the default, two per
+// processor (GOMAXPROCS). It may be called at any time: a file that is
+// being parsed keeps the number it started with.
 func SetParallelism(n int) {
-	if n <= 0 {
-		n = defaultParallelism()
+	if n < 0 {
+		n = 0
 	}
-	numProc = n
+	parallelism.Store(int64(n))
+}
+
+// beginParse takes over the settings of a call for the file that is
+// parsed next. The caller holds parsing.
+func beginParse(s options.Settings) {
+	log = s.Log(&defaultLog)
+	numProc = s.Parallelism
+	if numProc == 0 {
+		numProc = defaultParallelism()
+	}
 }
 
 // A2L is the main struct returned by the a2l package.
@@ -72,22 +93,32 @@ func (a *A2L) toHashMap() (map[string]interface{}, error) {
 	var m map[string]interface{}
 	bytes, err := json.Marshal(a)
 	if err != nil {
-		log.Error("could not serialize a2l struct into json", "err", err)
+		defaultLog.Get().Error("could not serialize a2l struct into json", "err", err)
 		return m, err
 	}
 	err = json.Unmarshal(bytes, &m)
 	if err != nil {
-		log.Error("could not deserialize json into hashmap", "err", err)
+		defaultLog.Get().Error("could not deserialize json into hashmap", "err", err)
 		return m, err
 	}
 	return m, err
 }
 
-// ParseFromFile is the main exported function to be called from a2l package.
-// it takes an .a2l file and parses it.
-// It may be called from several goroutines; the files are parsed one after
-// the other.
-func ParseFromFile(filepath string) (A2L, error) {
+// ReadFile reads a description file (A2L). It may be called from several
+// goroutines; the files are parsed one after the other. A file that the
+// parser cannot read completely is an error: nil is returned with it.
+func ReadFile(path string, opts ...Option) (*A2L, error) {
+	a, err := ParseFromFile(path, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// ParseFromFile reads a description file, as ReadFile does, and returns the
+// result as a value; with an error it holds what was read up to it. This
+// is how the function works in version 1.
+func ParseFromFile(filepath string, opts ...Option) (A2L, error) {
 	var err error
 	var text string
 	var tg tokenGenerator
@@ -95,6 +126,7 @@ func ParseFromFile(filepath string) (A2L, error) {
 
 	parsing.Lock()
 	defer parsing.Unlock()
+	beginParse(settingsOf(opts))
 	startTime := time.Now()
 	//read a2l file from a text file
 	text, err = readFileToString(filepath)

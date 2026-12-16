@@ -2,13 +2,13 @@ package calibrationReader_test
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
 	calibrationReader "github.com/asap2Go/calibrationReader/v2"
 	"github.com/asap2Go/calibrationReader/v2/a2l"
 	"github.com/asap2Go/calibrationReader/v2/cdfx"
-	"log/slog"
 )
 
 const (
@@ -179,7 +179,7 @@ func ExampleCalibrationData_CheckEPK() {
 
 // The A2L can be used on its own, without a data file.
 func ExampleCalibrationData_Module_a2lOnly() {
-	desc, err := a2l.ParseFromFile(demoA2L)
+	desc, err := a2l.ReadFile(demoA2L)
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -209,9 +209,31 @@ func ExampleSetLogger() {
 	}
 }
 
+// Options apply to one call only: here a logger for this call and two
+// goroutines for the file, for example to keep the memory use low.
+func ExampleWithLogger() {
+	handler := slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelWarn,
+		// no time, so that the output can be compared
+		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+			return a
+		},
+	})
+	// this description file defines an instance twice
+	_, err := calibrationReader.ReadDescription("testing/ASAP2_Demo_V171_allKeywords.a2l",
+		calibrationReader.WithLogger(slog.New(handler)), calibrationReader.WithParallelism(2))
+	fmt.Println(err)
+	// Output:
+	// level=WARN msg="duplicate object names in module, parsing it sequentially" duplicates=1
+	// <nil>
+}
+
 // The interface description: IF_DATA blocks structured along the A2ML block.
 func ExampleCalibrationData_Module_ifData() {
-	desc, err := a2l.ParseFromFile(demoA2L)
+	desc, err := a2l.ReadFile(demoA2L)
 	if err != nil {
 		fmt.Println(err)
 		return

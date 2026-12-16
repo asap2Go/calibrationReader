@@ -6,19 +6,21 @@ import (
 	"os"
 
 	"github.com/asap2Go/calibrationReader/v2/a2l"
+	"github.com/asap2Go/calibrationReader/v2/cdfx"
 	"github.com/asap2Go/calibrationReader/v2/ihex32"
 	"github.com/asap2Go/calibrationReader/v2/internal/logging"
 	"github.com/asap2Go/calibrationReader/v2/srec19"
 )
 
-// log is the logger of this package. It discards everything until SetLogger
-// or LogToFile is called.
-var log = logging.Discard()
+// defaultLog is the logger of the calls that bring none with WithLogger.
+// It discards everything until SetLogger or LogToFile is called.
+var defaultLog logging.Default
 
-// SetLogger sets the logger of this package and of the parser packages
-// (a2l, ihex32, srec19). By default nothing is logged: the library never
-// writes to stderr or to a file on its own and leaves the default logger of
-// log/slog alone.
+// SetLogger sets the logger of this package and of the reader packages
+// (a2l, ihex32, srec19, cdfx) for the calls that do not bring one with
+// WithLogger. By default nothing is logged: the library never writes to
+// stderr or to a file on its own and leaves the default logger of log/slog
+// alone.
 //
 // The level is that of the handler of the logger passed in. Errors of the
 // parsers are logged at error level and returned as well, what a parser put
@@ -32,13 +34,15 @@ var log = logging.Discard()
 // The parsers log from several goroutines. The handlers of log/slog are made
 // for that, whatever they write to.
 //
-// Call it before ReadCalibration, not while files are being parsed. nil
-// switches logging off again.
+// It may be called at any time, also while files are being read in other
+// goroutines: a file that is being read keeps the logger it started with.
+// nil switches logging off again.
 func SetLogger(l *slog.Logger) {
-	log = logging.Or(l)
+	defaultLog.Set(l)
 	a2l.SetLogger(l)
 	ihex32.SetLogger(l)
 	srec19.SetLogger(l)
+	cdfx.SetLogger(l)
 }
 
 // LogToFile logs warnings and errors to the given file (created or

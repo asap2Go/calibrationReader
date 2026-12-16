@@ -2,6 +2,8 @@ package srec19
 
 import (
 	"errors"
+	"log/slog"
+	"runtime"
 	"unsafe"
 
 	"github.com/asap2Go/calibrationReader/v2/internal/fastio"
@@ -16,7 +18,7 @@ var (
 
 // parseHex parses a hex-file given as an slice of strings and return a hex struct containing the data in byte form with all the addresses attached.
 func parseHex(lines []string) (*memory.Image, error) {
-	d := newDecoder()
+	d := newDecoder(nil)
 	for _, l := range lines {
 		if err := d.line(l); err != nil {
 			return nil, err
@@ -26,7 +28,7 @@ func parseHex(lines []string) (*memory.Image, error) {
 }
 
 // readFileToString returns a string by reading a document from a given filepath.
-func readFileToString(filepath string) (string, error) {
+func readFileToString(filepath string, log *slog.Logger) (string, error) {
 	bytesString, err := fastio.ReadFile(filepath)
 	if err != nil {
 		log.Error("could not read file", "path", filepath, "err", err)
@@ -45,17 +47,31 @@ func bytesToString(b []byte) string {
 	return *(*string)(unsafe.Pointer(&b))
 }
 
-// ParseFromFile parses a hex file from a given filepath and return a hex struct containing all data as bytes with their addresses.
-func ParseFromFile(filepath string) (*memory.Image, error) {
-	text, err := readFileToString(filepath)
+// ReadFile reads a Motorola S19 file and returns its data as a memory image.
+// Lines that are no valid records are skipped and listed in the Warnings of
+// the image; a wrong checksum and data for the same address twice are
+// errors.
+func ReadFile(path string, opts ...Option) (*memory.Image, error) {
+	s := settingsOf(opts)
+	log := s.Log(&defaultLog)
+	text, err := readFileToString(path, log)
 	if err != nil {
-		log.Error("hex test-file could not be read", "err", err)
 		return nil, err
 	}
-	h, err := decodeText(text)
+	workers := s.Parallelism
+	if workers == 0 {
+		workers = runtime.GOMAXPROCS(0)
+	}
+	h, err := decodeText(text, workers, log)
 	if err != nil {
 		log.Error("failed parsing with error", "err", err)
-		return h, err
+		return nil, err
 	}
 	return h, nil
+}
+
+// ParseFromFile does what ReadFile does; it is the name the function has
+// in version 1.
+func ParseFromFile(filepath string, opts ...Option) (*memory.Image, error) {
+	return ReadFile(filepath, opts...)
 }

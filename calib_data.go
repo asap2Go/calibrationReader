@@ -14,7 +14,8 @@
 // encoding of values), ihex32 and srec19 (data file parsers) and memory (the
 // memory image).
 //
-// Nothing is logged unless a logger is passed with SetLogger or LogToFile.
+// Nothing is logged unless a logger is passed with WithLogger, SetLogger or
+// LogToFile.
 package calibrationReader
 
 import (
@@ -55,9 +56,12 @@ func (cd *CalibrationData) HexMap() map[uint32]byte {
 
 // ReadCalibration takes filepaths to the a2l file and the hex file,
 // parses them in parallel and returns a CalibrationData struct.
-// It logs nothing unless a logger was set with SetLogger or LogToFile.
-func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, error) {
+// It logs nothing unless a logger was given with WithLogger or set with
+// SetLogger or LogToFile.
+func ReadCalibration(a2lFilePath string, hexFilePath string, opts ...Option) (CalibrationData, error) {
 	var cd CalibrationData
+	s := settingsOf(opts)
+	log := s.log()
 	//set ModuleIndex to zero as default as it covers 99% of use cases.
 	cd.ModuleIndex = 0
 
@@ -71,8 +75,8 @@ func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, e
 
 	//start concurrent parsers as individual go routines
 	wgReaders.Add(2)
-	go readA2L(wgReaders, a2lChan, errChan, a2lFilePath)
-	go readHex(wgReaders, hexChan, errChan, hexFilePath)
+	go readA2L(wgReaders, a2lChan, errChan, a2lFilePath, s)
+	go readHex(wgReaders, hexChan, errChan, hexFilePath, s)
 	//and wait until they're done
 	wgReaders.Wait()
 	//error channel is closed here while the other two channels are closed in the goroutines that use them exclusively.
@@ -102,9 +106,10 @@ func ReadCalibration(a2lFilePath string, hexFilePath string) (CalibrationData, e
 
 // readA2L is a helper function intended to be run in a separate go routine to call the a2l parser
 // in order to be able to parse hex and a2l in parallel
-func readA2L(wg *sync.WaitGroup, ca chan a2l.A2L, ce chan error, a2lFilePath string) {
+func readA2L(wg *sync.WaitGroup, ca chan a2l.A2L, ce chan error, a2lFilePath string, s settings) {
 	defer wg.Done()
-	a, err := a2l.ParseFromFile(a2lFilePath)
+	log := s.log()
+	a, err := a2l.ParseFromFile(a2lFilePath, s.a2l()...)
 	if err != nil {
 		log.Error("could not parse a2l:", "err", err)
 		ce <- err //send an error via channel to signal it to the main thread
@@ -118,10 +123,11 @@ func readA2L(wg *sync.WaitGroup, ca chan a2l.A2L, ce chan error, a2lFilePath str
 
 // readHex is a helper function intended to be run in a separate go routine to call the hex parser
 // in order to be able to parse hex and a2l in parallel
-func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePath string) {
+func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePath string, s settings) {
 	defer wg.Done()
 	defer close(ch)
-	h, err := ReadDataFile(hexFilePath)
+	log := s.log()
+	h, err := readDataFile(hexFilePath, s)
 	if err != nil {
 		log.Error("could not parse hex:", "err", err)
 		ce <- err //send an error via channel to signal it to the main thread
@@ -134,12 +140,16 @@ func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePa
 // ReadDataFile reads a data file without a description file. The kind of
 // file is taken from its name: ".hex" is read as Intel HEX, ".s19" as
 // Motorola S19.
-func ReadDataFile(path string) (*memory.Image, error) {
+func ReadDataFile(path string, opts ...Option) (*memory.Image, error) {
+	return readDataFile(path, settingsOf(opts))
+}
+
+func readDataFile(path string, s settings) (*memory.Image, error) {
 	switch lower := strings.ToLower(path); {
 	case strings.Contains(lower, ".hex"):
-		return ihex32.ParseFromFile(path)
+		return ihex32.ReadFile(path, s.ihex32()...)
 	case strings.Contains(lower, ".s19"):
-		return srec19.ParseFromFile(path)
+		return srec19.ReadFile(path, s.srec19()...)
 	}
 	return nil, errors.New("unsupported hex file type")
 }
@@ -148,11 +158,12 @@ func ReadDataFile(path string) (*memory.Image, error) {
 // description says can be read from the result; reading values reports that
 // no data file is loaded. A data file can be added later by setting Memory,
 // for example to the result of ReadDataFile.
-func ReadDescription(a2lFilePath string) (CalibrationData, error) {
+func ReadDescription(a2lFilePath string, opts ...Option) (CalibrationData, error) {
 	var cd CalibrationData
-	a, err := a2l.ParseFromFile(a2lFilePath)
+	s := settingsOf(opts)
+	a, err := a2l.ParseFromFile(a2lFilePath, s.a2l()...)
 	if err != nil {
-		log.Error("could not parse a2l:", "err", err)
+		s.log().Error("could not parse a2l:", "err", err)
 		return cd, err
 	}
 	cd.A2l = a

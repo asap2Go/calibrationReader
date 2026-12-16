@@ -75,12 +75,12 @@ func TestParallelDecodeMatchesSequential(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
 	for round := 0; round < 20; round++ {
 		text := randomHex(r, 50+r.Intn(3000))
-		want, err := decodeTextWorkers(text, 1)
+		want, err := decodeText(text, 1, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for w := 2; w <= 17; w++ {
-			got, err := decodeTextWorkers(text, w)
+			got, err := decodeText(text, w, nil)
 			if err != nil {
 				t.Fatalf("round %d workers %d: %v", round, w, err)
 			}
@@ -111,14 +111,14 @@ func TestParallelDecodeErrors(t *testing.T) {
 	}
 	bad := strings.Join(lines, "")
 	for w := 1; w <= 9; w++ {
-		if _, err := decodeTextWorkers(bad, w); err == nil {
+		if _, err := decodeText(bad, w, nil); err == nil {
 			t.Fatalf("workers %d: bad checksum not detected", w)
 		}
 	}
 	// overlap across chunks
 	dup := text[:len(text)-len(":00000001FF\r\n")] + text
 	for w := 1; w <= 9; w++ {
-		if _, err := decodeTextWorkers(dup, w); err == nil {
+		if _, err := decodeText(dup, w, nil); err == nil {
 			t.Fatalf("workers %d: overlap not detected", w)
 		}
 	}
@@ -137,13 +137,13 @@ func TestParallelDecodeRealFiles(t *testing.T) {
 		files = append(files, m...)
 	}
 	for _, f := range files {
-		text, err := readFileToString(f)
+		text, err := readFileToString(f, defaultLog.Get())
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err1 := decodeTextWorkers(text, 1)
+		want, err1 := decodeText(text, 1, nil)
 		for _, w := range []int{2, 7, 24} {
-			got, err2 := decodeTextWorkers(text, w)
+			got, err2 := decodeText(text, w, nil)
 			if (err1 == nil) != (err2 == nil) {
 				t.Fatalf("%s workers %d: error %v vs %v", f, w, err2, err1)
 			}

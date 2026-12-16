@@ -1,7 +1,10 @@
 package cdfx
 
 import (
+	"bytes"
+	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -70,11 +73,12 @@ func TestReadDemoFile(t *testing.T) {
 }
 
 func TestStructuresAndVariants(t *testing.T) {
+	var logged bytes.Buffer
 	f, err := Parse([]byte(`<?xml version="1.0" encoding="ISO-8859-1"?>
 <MSRSW><SHORT-NAME>T</SHORT-NAME><SW-SYSTEMS><SW-SYSTEM><SW-INSTANCE-SPEC><SW-INSTANCE-TREE>
 <SW-INSTANCE><SHORT-NAME>S</SHORT-NAME><CATEGORY>STRUCTURE</CATEGORY>
   <SW-INSTANCE><SHORT-NAME>A</SHORT-NAME><CATEGORY>VALUE</CATEGORY>
-    <SW-VALUE-CONT><UNIT-DISPLAY-NAME>` + "\xb0" + `C</UNIT-DISPLAY-NAME><SW-VALUES-PHYS><V>1.5</V></SW-VALUES-PHYS></SW-VALUE-CONT></SW-INSTANCE>
+    <SW-VALUE-CONT><UNIT-DISPLAY-NAME>`+"\xb0"+`C</UNIT-DISPLAY-NAME><SW-VALUES-PHYS><V>1.5</V></SW-VALUES-PHYS></SW-VALUE-CONT></SW-INSTANCE>
   <SW-INSTANCE><SHORT-NAME>B[0]</SHORT-NAME><CATEGORY>VALUE</CATEGORY>
     <SW-VALUE-CONT><SW-VALUES-PHYS><VT>on</VT></SW-VALUES-PHYS></SW-VALUE-CONT></SW-INSTANCE>
 </SW-INSTANCE>
@@ -86,9 +90,12 @@ func TestStructuresAndVariants(t *testing.T) {
     <SW-INSTANCE-PROPS-VARIANT><SW-VALUE-CONT><SW-VALUES-PHYS><V>3</V><V>4</V></SW-VALUES-PHYS></SW-VALUE-CONT></SW-INSTANCE-PROPS-VARIANT>
   </SW-INSTANCE-PROPS-VARIANTS>
 </SW-INSTANCE>
-</SW-INSTANCE-TREE></SW-INSTANCE-SPEC></SW-SYSTEM></SW-SYSTEMS></MSRSW>`))
+</SW-INSTANCE-TREE></SW-INSTANCE-SPEC></SW-SYSTEM></SW-SYSTEMS></MSRSW>`), WithLogger(slog.New(slog.NewTextHandler(&logged, nil))))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(logged.String(), "only the values of the first variant are read") || !strings.Contains(logged.String(), "instance=V variants=2") {
+		t.Errorf("the variants that are left out were not logged: %q", logged.String())
 	}
 	var names []string
 	for _, in := range f.Instances {
@@ -110,13 +117,23 @@ func TestStructuresAndVariants(t *testing.T) {
 }
 
 func TestNotACDFFile(t *testing.T) {
+	var logged bytes.Buffer
+	SetLogger(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer SetLogger(nil)
 	if _, err := Parse([]byte(`<A2L/>`)); err == nil {
 		t.Error("another XML document was accepted")
 	}
-	if _, err := Parse([]byte(`not xml`)); err == nil {
+	if _, err := Parse([]byte(`not xml`), Option{}); err == nil {
 		t.Error("text was accepted")
 	}
 	if _, err := ReadFile("../testing/missing.cdfx"); err == nil {
 		t.Error("a missing file was accepted")
+	}
+	if n := strings.Count(logged.String(), "level=ERROR"); n != 3 {
+		t.Errorf("%d errors logged to the default logger, want 3: %s", n, logged.String())
+	}
+	logged.Reset()
+	if _, err := ReadFile("../testing/missing.cdfx", WithLogger(nil)); err == nil || logged.Len() != 0 {
+		t.Errorf("WithLogger(nil): %v, logged %q", err, logged.String())
 	}
 }

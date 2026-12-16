@@ -4,7 +4,7 @@ import "testing"
 
 func TestDecodeS1S2S3(t *testing.T) {
 	text := "S005000048446E\nS1051000AABB85\nS205012345CCC5\nS30701234567DDEE5D\nS9030000FC\n"
-	h, err := decodeText(text)
+	h, err := decodeText(text, 1, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +20,7 @@ func TestDecodeS1S2S3(t *testing.T) {
 }
 
 func TestDecodeRejectsBadChecksum(t *testing.T) {
-	if _, err := decodeText("S1051000AABB84\n"); err == nil {
+	if _, err := decodeText("S1051000AABB84\n", 1, nil); err == nil {
 		t.Fatal("bad checksum not detected")
 	}
 }

@@ -81,16 +81,34 @@ type Instance struct {
 }
 
 // ReadFile reads a CDF file.
-func ReadFile(path string) (*File, error) {
+func ReadFile(path string, opts ...Option) (*File, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
+		settingsOf(opts).Log(&defaultLog).Error("could not read file", "path", path, "err", err)
 		return nil, err
 	}
-	return Parse(raw)
+	return Parse(raw, opts...)
 }
 
 // Parse reads the content of a CDF file.
-func Parse(data []byte) (*File, error) {
+func Parse(data []byte, opts ...Option) (*File, error) {
+	s := settingsOf(opts)
+	log := s.Log(&defaultLog)
+	f, err := parse(data)
+	if err != nil {
+		log.Error("no CDF file", "err", err)
+		return nil, err
+	}
+	for i := range f.Instances {
+		if in := &f.Instances[i]; in.Variants > 1 {
+			log.Warn("only the values of the first variant are read", "instance", in.Name, "variants", in.Variants)
+		}
+	}
+	log.Debug("read CDF file", "name", f.Name, "instances", len(f.Instances))
+	return f, nil
+}
+
+func parse(data []byte) (*File, error) {
 	root, err := parseTree(data)
 	if err != nil {
 		return nil, fmt.Errorf("cdfx: %w", err)

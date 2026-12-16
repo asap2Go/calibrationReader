@@ -1,11 +1,13 @@
 // Package logging holds what the packages of this module share about their
 // loggers: the logger that takes nothing, which every package has until the
-// program that uses the library gives it one.
+// program that uses the library gives it one, and the default logger of a
+// package.
 package logging
 
 import (
 	"context"
 	"log/slog"
+	"sync/atomic"
 )
 
 // discard is a handler that is enabled for no level and so takes no record.
@@ -30,4 +32,22 @@ func Or(l *slog.Logger) *slog.Logger {
 		return silent
 	}
 	return l
+}
+
+// Default is the logger a package logs to when a call brings none of its
+// own. A program may set it while files are being read in other
+// goroutines, so it is kept in an atomic pointer. The zero value writes
+// nothing.
+type Default struct {
+	p atomic.Pointer[slog.Logger]
+}
+
+// Set makes l the default; nil writes nothing.
+func (d *Default) Set(l *slog.Logger) {
+	d.p.Store(l)
+}
+
+// Get returns the default, or the logger that writes nothing.
+func (d *Default) Get() *slog.Logger {
+	return Or(d.p.Load())
 }

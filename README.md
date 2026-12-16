@@ -179,7 +179,7 @@ A declared EPK that does not match means the values would be read from the wrong
 
 ### Only the A2L, or only the data file
 ```go
-desc, err := a2l.ParseFromFile("ecu.a2l")
+desc, err := a2l.ReadFile("ecu.a2l")
 m := &desc.Project.Modules[0]
 fmt.Println(len(m.Characteristics), len(m.Measurements), len(m.CompuMethods)) // 107 31 19
 
@@ -191,9 +191,12 @@ for _, err := range m.UnresolvedReferences() {
 }
 ```
 ```go
-image, err := ihex32.ParseFromFile("ecu.hex") // srec19.ParseFromFile for S19
+image, err := ihex32.ReadFile("ecu.hex") // srec19.ReadFile for S19
 data, err := image.ReadBytes(0x810000, 16)
 ```
+`ReadFile` of each package takes the same options as `ReadCalibration` (`a2l.WithLogger`,
+`ihex32.WithParallelism`, ...). `ParseFromFile` is the name these functions have in version 1;
+it is still there and does the same (`a2l.ParseFromFile` returns the `A2L` as a value).
 All objects of a module are in maps by name: `Characteristics`, `AxisPts`, `Measurements`,
 `CompuMethods`, `CompuTabs`, `CompuVTabs`, `CompuVTabRanges`, `RecordLayouts`, `Functions`,
 `Groups`, `Units`, `ModPar.SystemConstants` and more.
@@ -328,8 +331,9 @@ meaning of the values is not part of the A2L: it is defined by the standard of t
 - **Instances and variants.** The components of an INSTANCE of a TYPEDEF_STRUCTURE appear as
   ordinary objects named `instance.component`, elements of arrays as `...[i]`. The variants of
   an object with VARIANT_CODING are listed by `m.Variants(name)`.
-- **Parallelism.** The A2L parser uses twice as many goroutines as CPUs.
-  `a2l.SetParallelism(n)` changes that, for example to limit memory use.
+- **Parallelism.** The A2L parser uses twice as many goroutines as CPUs, the readers of the data
+  files one per CPU. `calibrationReader.WithParallelism(n)` changes that for one call, for example
+  to limit memory use; `a2l.SetParallelism(n)` changes the default of the A2L parser.
 - **Errors.** Problems are reported as errors that name the object and the reason.
   `ReadAllValues` collects the error of each failing object.
 - **Incomplete description files are refused.** A block that ends before the parameters its
@@ -359,18 +363,21 @@ meaning of the values is not part of the A2L: it is defined by the standard of t
   `cd.CheckEPK()`, `cd.SegmentCoverage()`, and the errors of `ReadValues` and `ReadAllValues`.
 - **Logging.** The library is silent by default: it writes nothing to stderr, creates no files
   and leaves the default logger of `log/slog` alone. To see what the parsers report, pass a
-  logger of the standard library:
+  logger of the standard library, to one call or as the default of all calls:
   ```go
-  handler := slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})
-  calibrationReader.SetLogger(slog.New(handler)) // before ReadCalibration; nil switches it off
+  logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+  cd, err := calibrationReader.ReadCalibration("ecu.a2l", "ecu.hex", calibrationReader.WithLogger(logger))
+
+  calibrationReader.SetLogger(logger) // the default; nil switches it off
   ```
   Errors of the parsers are logged at error level (and returned), what a parser put right or
   left out at warn level, and everything else at debug level: the A2L parser reports every
   parsed keyword there, so `slog.LevelWarn` is the level for normal use. The parsers log from
   several goroutines, which the handlers of `log/slog` are made for.
   `calibrationReader.LogToFile("calibReader.log")` logs warnings and errors to a
-  file and to stderr. The packages `a2l`, `ihex32` and `srec19` each have their own
-  `SetLogger` for use on their own.
+  file and to stderr. The packages `a2l`, `ihex32`, `srec19` and `cdfx` each have their own
+  `WithLogger` option and `SetLogger` for use on their own. `SetLogger` may be called at any
+  time; a file that is being read keeps the logger it started with.
 
 ## Command line tools
 ```
@@ -489,6 +496,7 @@ cdfx/            reader for CDF files (.cdfx)
 memory/          the memory image both parsers produce
 internal/fastio/ parallel file reading
 internal/logging/ the logger that writes nothing, which every package has by default
+internal/options/ what the options of the readers (WithLogger, WithParallelism) set
 cmd/a2lvalues/   dump all values of an A2L/HEX pair as JSON, quality report
 cmd/a2lset/      change values and write a new data file
 testing/         all test data: the ASAM demo files used by the tests of every package

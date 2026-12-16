@@ -50,12 +50,12 @@ func TestParallelDecodeMatchesSequential(t *testing.T) {
 		}
 		b.WriteString("S70500000000FA\r\n")
 		text := b.String()
-		want, err := decodeTextWorkers(text, 1)
+		want, err := decodeText(text, 1, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for w := 2; w <= 17; w++ {
-			got, err := decodeTextWorkers(text, w)
+			got, err := decodeText(text, w, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,16 +73,16 @@ func TestParallelDecodeRealFiles(t *testing.T) {
 		files = append(files, m...)
 	}
 	for _, f := range files {
-		text, err := readFileToString(f)
+		text, err := readFileToString(f, defaultLog.Get())
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err := decodeTextWorkers(text, 1)
+		want, err := decodeText(text, 1, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, w := range []int{2, 7, 24} {
-			got, err := decodeTextWorkers(text, w)
+			got, err := decodeText(text, w, nil)
 			if err != nil || !reflect.DeepEqual(got.Segments, want.Segments) {
 				t.Fatalf("%s workers %d differ (%v)", f, w, err)
 			}

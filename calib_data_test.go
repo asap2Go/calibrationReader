@@ -16,11 +16,11 @@ func BenchmarkReadCalibration(b *testing.B) {
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
 		if err != nil {
-			log.Error("failed reading calibration", "err", err)
+			defaultLog.Get().Error("failed reading calibration", "err", err)
 		} else {
-			log.Debug("finished parsing", "project name", cd.A2l.Project.Name)
-			log.Debug("finished parsing", "length of data in hex file", cd.Memory.Size())
-			log.Warn("time for parsing bench files: " + fmt.Sprint(elapsed.Milliseconds()))
+			defaultLog.Get().Debug("finished parsing", "project name", cd.A2l.Project.Name)
+			defaultLog.Get().Debug("finished parsing", "length of data in hex file", cd.Memory.Size())
+			defaultLog.Get().Warn("time for parsing bench files: " + fmt.Sprint(elapsed.Milliseconds()))
 		}
 		cd, err = CalibrationData{}, nil
 	}
@@ -35,12 +35,12 @@ func TestReadCalibration(t *testing.T) {
 	endTime := time.Now()
 	elapsed := endTime.Sub(startTime)
 	if err != nil {
-		log.Error("failed reading calibration", "err", err)
+		defaultLog.Get().Error("failed reading calibration", "err", err)
 		t.Fatalf("failed parsing with error: %s.", err)
 	} else {
-		log.Debug("finished parsing", "project name", cd.A2l.Project.Name)
-		log.Debug("finished parsing", "length of data in hex file", cd.Memory.Size())
-		log.Warn("time for parsing test files: " + fmt.Sprint(elapsed.Milliseconds()))
+		defaultLog.Get().Debug("finished parsing", "project name", cd.A2l.Project.Name)
+		defaultLog.Get().Debug("finished parsing", "length of data in hex file", cd.Memory.Size())
+		defaultLog.Get().Warn("time for parsing test files: " + fmt.Sprint(elapsed.Milliseconds()))
 		startTime := time.Now()
 		//find object in a2l struct
 		obj := cd.GetObjectByIdent("ASAM.M.MATRIX_DIM_8_4_2.UBYTE.IDENTICAL")
@@ -49,7 +49,7 @@ func TestReadCalibration(t *testing.T) {
 		}
 		endTime := time.Now()
 		elapsed := endTime.Sub(startTime)
-		log.Warn("time for finding identifier: " + fmt.Sprint(elapsed.Milliseconds()))
+		defaultLog.Get().Warn("time for finding identifier: " + fmt.Sprint(elapsed.Milliseconds()))
 	}
 }
 
