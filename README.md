@@ -441,7 +441,31 @@ Not implemented:
 - A2ML and IF_DATA are tested with the demo files and with constructed cases
   (`a2l/a2ml_grammar_test.go`, `a2l/if_data_decode_test.go`). `REAL_A2L_DIR` runs the decoding
   over every IF_DATA block of further A2L files.
+- The parser is tested for what the demo files leave out with `a2l/testdata/every_parameter.a2l`,
+  a constructed module that gives every optional parameter a value of its own
+  (`a2l/everything_test.go`): each field of the data model must be set by one of the test files,
+  and each value of the file must be found again in what was parsed.
+- Every block of the demo file and of that module is cut after each of its tokens; the parser
+  must refuse all of these files. A block that is closed but lacks its first value must be
+  refused by the sequential and by the parallel parser.
+- Tables check the parts that the demo data reaches only partly: every keyword of a record
+  layout with its position and data type, every enumeration, the conversions in both directions,
+  the operators and functions of formulas, arrays of instances with their overwrites, variants,
+  fixed axes, strings, and the errors `ReadValues` reports (`a2l/record_layout_test.go`,
+  `a2l/enums_test.go`, `a2l/values_*_test.go`).
+- Changing a data file in place is tested with Intel HEX and S-records of every address length
+  (`save_test.go`), the readers of both formats with wrong records and files that cannot be read.
+- The command line tools run inside the tests with the demo files (`cmd/a2lvalues/main_test.go`,
+  `cmd/a2lset/main_test.go`): their output, their exit codes, and the data file `a2lset` writes.
 - The examples of this README run as part of `go test` (`example_test.go`).
+- The tests reach 93 % of the statements, counted over all packages together:
+  ```
+  go test -coverpkg=./... -coverprofile=cover.out ./...
+  go tool cover -func=cover.out
+  ```
+- Fuzz targets exist for the A2L parser, the A2ML grammar, formulas, quoted strings, the file
+  encodings, both data file readers and the CDF reader, for example
+  `go test -run '^$' -fuzz FuzzParseA2L -fuzztime 1m ./a2l`.
 
 ## Repository layout
 ```

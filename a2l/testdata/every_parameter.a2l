@@ -1,0 +1,264 @@
+/* Written for the tests of calibrationReader: the optional parameters
+   that the demo files of the standard leave out. Every number and
+   every text is there once, so that a test can ask what became of it. */
+ASAP2_VERSION 1 71
+/begin PROJECT Every "every optional parameter"
+  /begin MODULE Mod "one object of each kind"
+
+    /begin MOD_PAR "parameters of the module"
+      /begin MEMORY_LAYOUT PRG_DATA 0x700000 0x7100 -1 -2 -3 -4 -5
+        /begin IF_DATA LAYOUT_TOOL 7201 "of a memory layout" /end IF_DATA
+      /end MEMORY_LAYOUT
+    /end MOD_PAR
+
+    /begin AXIS_PTS AP_Every "axis points" 0x810000 NO_INPUT_QUANTITY RL_Every 0.25 CM_Every 9 -11.5 311.5
+      /begin ANNOTATION
+        ANNOTATION_LABEL "label of the axis points"
+        ANNOTATION_ORIGIN "origin of the axis points"
+        /begin ANNOTATION_TEXT "text of the axis points" /end ANNOTATION_TEXT
+      /end ANNOTATION
+      BYTE_ORDER MSB_FIRST
+      CALIBRATION_ACCESS CALIBRATION
+      DEPOSIT DIFFERENCE
+      DISPLAY_IDENTIFIER AP_Shown
+      ECU_ADDRESS_EXTENSION 12
+      EXTENDED_LIMITS -13.5 313.5
+      FORMAT "%14.3"
+      /begin FUNCTION_LIST Fn_Every Fn_Other /end FUNCTION_LIST
+      GUARD_RAILS
+      /begin IF_DATA AXIS_TOOL 7202 "of axis points" /end IF_DATA
+      MAX_REFRESH 15 16
+      MODEL_LINK "model/axis_points"
+      MONOTONY STRICT_INCREASE
+      PHYS_UNIT "unit of the axis points"
+      READ_ONLY
+      REF_MEMORY_SEGMENT Seg_Axis
+      STEP_SIZE 0.17
+      SYMBOL_LINK "symbol_of_axis_points" 18
+    /end AXIS_PTS
+
+    /begin MEASUREMENT Meas_Every "measurement" UWORD CM_Every 19 0.21 -22.5 322.5
+      ADDRESS_TYPE PLONGLONG
+      /begin ANNOTATION
+        ANNOTATION_LABEL "label of the measurement"
+        ANNOTATION_ORIGIN "origin of the measurement"
+        /begin ANNOTATION_TEXT "text of the measurement" /end ANNOTATION_TEXT
+      /end ANNOTATION
+      ARRAY_SIZE 23
+      BIT_MASK 0x0FF0
+      /begin BIT_OPERATION
+        LEFT_SHIFT 24
+        RIGHT_SHIFT 25
+        SIGN_EXTEND
+      /end BIT_OPERATION
+      BYTE_ORDER MSB_LAST
+      DISCRETE
+      DISPLAY_IDENTIFIER Meas_Shown
+      ECU_ADDRESS 0x820000
+      ECU_ADDRESS_EXTENSION 26
+      ERROR_MASK 0xF00F
+      FORMAT "%27.4"
+      /begin FUNCTION_LIST Fn_Measured /end FUNCTION_LIST
+      /begin IF_DATA MEAS_TOOL 7203 "of a measurement" /end IF_DATA
+      LAYOUT COLUMN_DIR
+      MATRIX_DIM 28 29 30 31 32
+      MAX_REFRESH 33 34
+      MODEL_LINK "model/measurement"
+      PHYS_UNIT "unit of the measurement"
+      READ_WRITE
+      REF_MEMORY_SEGMENT Seg_Measured
+      SYMBOL_LINK "symbol_of_measurement" 35
+      /begin VIRTUAL Meas_First Meas_Second /end VIRTUAL
+    /end MEASUREMENT
+
+    /begin CHARACTERISTIC Char_Every "characteristic" CURVE 0x830000 RL_Every 0.36 CM_Every -37.5 337.5
+      /begin AXIS_DESCR STD_AXIS Meas_Every CM_Axis 38 -39.5 339.5
+        /begin ANNOTATION
+          ANNOTATION_LABEL "label of the axis"
+          ANNOTATION_ORIGIN "origin of the axis"
+          /begin ANNOTATION_TEXT "text of the axis" /end ANNOTATION_TEXT
+        /end ANNOTATION
+        BYTE_ORDER MSB_FIRST_MSW_LAST
+        DEPOSIT ABSOLUTE
+        EXTENDED_LIMITS -40.5 340.5
+        FORMAT "%41.5"
+        MAX_GRAD 42.5
+        MONOTONY MON_DECREASE
+        PHYS_UNIT "unit of the axis"
+        READ_ONLY
+        STEP_SIZE 0.43
+      /end AXIS_DESCR
+      BYTE_ORDER MSB_LAST_MSW_FIRST
+      REF_MEMORY_SEGMENT Seg_Curve
+      SYMBOL_LINK "symbol_of_characteristic" 44
+    /end CHARACTERISTIC
+
+    /begin BLOB Blob_Every "blob" 0x840000 45
+      ADDRESS_TYPE PWORD
+      /begin ANNOTATION
+        ANNOTATION_LABEL "label of the blob"
+        ANNOTATION_ORIGIN "origin of the blob"
+        /begin ANNOTATION_TEXT "text of the blob" /end ANNOTATION_TEXT
+      /end ANNOTATION
+      CALIBRATION_ACCESS NOT_IN_MCD_SYSTEM
+      DISPLAY_IDENTIFIER Blob_Shown
+      ECU_ADDRESS_EXTENSION 46
+      /begin IF_DATA BLOB_TOOL 7204 "of a blob" /end IF_DATA
+      MAX_REFRESH 47 48
+      MODEL_LINK "model/blob"
+      SYMBOL_LINK "symbol_of_blob" 49
+    /end BLOB
+
+    /begin FRAME Frame_Every "frame" 50 51
+      FRAME_MEASUREMENT Meas_Every Meas_Framed
+      /begin IF_DATA FRAME_TOOL 7205 "of a frame" /end IF_DATA
+    /end FRAME
+
+    /begin FUNCTION Fn_Every "function"
+      /begin ANNOTATION
+        ANNOTATION_LABEL "label of the function"
+        ANNOTATION_ORIGIN "origin of the function"
+        /begin ANNOTATION_TEXT "text of the function" /end ANNOTATION_TEXT
+      /end ANNOTATION
+      /begin IF_DATA FN_TOOL 7206 "of a function" /end IF_DATA
+    /end FUNCTION
+
+    /begin GROUP Group_Every "group"
+      /begin ANNOTATION
+        ANNOTATION_LABEL "label of the group"
+        ANNOTATION_ORIGIN "origin of the group"
+        /begin ANNOTATION_TEXT "text of the group" /end ANNOTATION_TEXT
+      /end ANNOTATION
+      /begin IF_DATA GROUP_TOOL 7207 "of a group" /end IF_DATA
+    /end GROUP
+
+    /begin TYPEDEF_AXIS TA_Every "type of an axis" Meas_Every RL_Every 0.52 CM_Every 53 -54.5 354.5
+      BYTE_ORDER MSB_FIRST
+      DEPOSIT DIFFERENCE
+      EXTENDED_LIMITS -55.5 355.5
+      FORMAT "%56.6"
+      MONOTONY MON_INCREASE
+      PHYS_UNIT "unit of the type of an axis"
+      STEP_SIZE 0.57
+    /end TYPEDEF_AXIS
+
+    /begin TYPEDEF_CHARACTERISTIC TC_Every "type of a characteristic" VAL_BLK RL_Every 0.58 CM_Every -59.5 359.5
+      BIT_MASK 0x3C3C
+      BYTE_ORDER MSB_LAST
+      DISCRETE
+      MATRIX_DIM 60 61 62
+      STEP_SIZE 0.63
+    /end TYPEDEF_CHARACTERISTIC
+
+    /begin TYPEDEF_MEASUREMENT TM_Every "type of a measurement" SLONG CM_Every 64 0.65 -66.5 366.5
+      ADDRESS_TYPE PBYTE
+      BIT_MASK 0xC3C3
+      /begin BIT_OPERATION
+        RIGHT_SHIFT 67
+      /end BIT_OPERATION
+      BYTE_ORDER MSB_FIRST
+      DISCRETE
+      FORMAT "%68.7"
+      MATRIX_DIM 69 70
+      PHYS_UNIT "unit of the type of a measurement"
+    /end TYPEDEF_MEASUREMENT
+
+    /begin TYPEDEF_STRUCTURE TS_Every "type of a structure" 99
+      SYMBOL_TYPE_LINK "symbol_of_structure"
+      /begin STRUCTURE_COMPONENT Part TM_Every 72
+        LAYOUT ROW_DIR
+        MATRIX_DIM 73
+        SYMBOL_TYPE_LINK "symbol_of_part"
+      /end STRUCTURE_COMPONENT
+    /end TYPEDEF_STRUCTURE
+
+    /begin INSTANCE Inst_Every "instance" TC_Every 0x850000
+      /begin ANNOTATION
+        ANNOTATION_LABEL "label of the instance"
+        ANNOTATION_ORIGIN "origin of the instance"
+        /begin ANNOTATION_TEXT "text of the instance" /end ANNOTATION_TEXT
+      /end ANNOTATION
+      ECU_ADDRESS_EXTENSION 74
+      /begin IF_DATA INST_TOOL 7208 "of an instance" /end IF_DATA
+      LAYOUT COLUMN_DIR
+      MAX_REFRESH 75 76
+      MODEL_LINK "model/instance"
+      /begin OVERWRITE Part 77
+        EXTENDED_LIMITS -78.5 378.5
+        FORMAT "%79.8"
+        LIMITS -80.5 380.5
+        MONOTONY STRICT_DECREASE
+        PHYS_UNIT "unit of the overwrite"
+      /end OVERWRITE
+      READ_WRITE
+      SYMBOL_LINK "symbol_of_instance" 81
+    /end INSTANCE
+
+    /begin COMPU_TAB Tab_Every "table" TAB_NOINTP 2
+      82 83.5
+      84 85.5
+      DEFAULT_VALUE "text for the rest"
+    /end COMPU_TAB
+
+    /begin RECORD_LAYOUT RL_Every
+      ALIGNMENT_BYTE 86
+      ALIGNMENT_WORD 87
+      ALIGNMENT_LONG 88
+      ALIGNMENT_INT64 89
+      ALIGNMENT_FLOAT16_IEEE 90
+      ALIGNMENT_FLOAT32_IEEE 91
+      ALIGNMENT_FLOAT64_IEEE 92
+      FNC_VALUES 101 FLOAT32_IEEE ROW_DIR DIRECT
+      IDENTIFICATION 102 UWORD
+      AXIS_PTS_X 103 UBYTE INDEX_INCR DIRECT
+      AXIS_PTS_Y 104 SBYTE INDEX_DECR PBYTE
+      AXIS_PTS_Z 105 UWORD INDEX_INCR PWORD
+      AXIS_PTS_4 106 SWORD INDEX_DECR PLONG
+      AXIS_PTS_5 107 ULONG INDEX_INCR PLONGLONG
+      AXIS_RESCALE_X 108 SLONG 93 INDEX_INCR DIRECT
+      DIST_OP_X 109 A_UINT64
+      DIST_OP_Y 110 A_INT64
+      DIST_OP_Z 111 FLOAT16_IEEE
+      DIST_OP_4 112 FLOAT32_IEEE
+      DIST_OP_5 113 FLOAT64_IEEE
+      FIX_NO_AXIS_PTS_X 94
+      FIX_NO_AXIS_PTS_Y 95
+      FIX_NO_AXIS_PTS_Z 96
+      FIX_NO_AXIS_PTS_4 97
+      FIX_NO_AXIS_PTS_5 98
+      NO_AXIS_PTS_X 114 UBYTE
+      NO_AXIS_PTS_Y 115 SBYTE
+      NO_AXIS_PTS_Z 116 UWORD
+      NO_AXIS_PTS_4 117 SWORD
+      NO_AXIS_PTS_5 118 ULONG
+      NO_RESCALE_X 119 SLONG
+      OFFSET_X 120 A_UINT64
+      OFFSET_Y 121 A_INT64
+      OFFSET_Z 122 FLOAT16_IEEE
+      OFFSET_4 123 FLOAT32_IEEE
+      OFFSET_5 124 FLOAT64_IEEE
+      RESERVED 125 BYTE
+      RESERVED 126 WORD
+      RESERVED 127 LONG
+      RIP_ADDR_W 128 UBYTE
+      RIP_ADDR_X 129 SBYTE
+      RIP_ADDR_Y 130 UWORD
+      RIP_ADDR_Z 131 SWORD
+      RIP_ADDR_4 132 ULONG
+      RIP_ADDR_5 133 SLONG
+      SRC_ADDR_X 134 A_UINT64
+      SRC_ADDR_Y 135 A_INT64
+      SRC_ADDR_Z 136 FLOAT16_IEEE
+      SRC_ADDR_4 137 FLOAT32_IEEE
+      SRC_ADDR_5 138 FLOAT64_IEEE
+      SHIFT_OP_X 139 UBYTE
+      SHIFT_OP_Y 140 SBYTE
+      SHIFT_OP_Z 141 UWORD
+      SHIFT_OP_4 142 SWORD
+      SHIFT_OP_5 143 ULONG
+      STATIC_RECORD_LAYOUT
+      STATIC_ADDRESS_OFFSETS
+    /end RECORD_LAYOUT
+
+  /end MODULE
+/end PROJECT
