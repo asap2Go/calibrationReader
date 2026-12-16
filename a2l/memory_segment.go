@@ -52,7 +52,8 @@ forLoop:
 					break forLoop
 				}
 				break forLoop
-			} else if isKeyword(tok.current()) {
+			} else if isKeyword(tok.current()) && !(tok.current() == reservedToken && ms.longIdentifierSet && !ms.prgTypeSet) {
+				// RESERVED is a keyword elsewhere and a program type here
 				err = errors.New("unexpected token " + tok.current())
 				log.Err(err).Msg("memorySegment could not be parsed")
 				break forLoop

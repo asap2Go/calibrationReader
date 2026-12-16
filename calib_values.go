@@ -95,9 +95,10 @@ func (cd *CalibrationData) ReadAllValues() (map[string]a2l.CalibrationValues, ma
 
 // Warnings returns what was put right or left out while the files were
 // read: objects of the description file that are defined more than once
-// (the last definition is used), then the lines of the data file that are
-// no valid records and were skipped. Such a file is read all the same, so
-// these are no errors; nil when there is nothing to report.
+// (the last definition is used) or that hold a keyword of another block
+// (READ_WRITE in a CHARACTERISTIC, which is ignored), then the lines of the
+// data file that are no valid records and were skipped. Such a file is read
+// all the same, so these are no errors; nil when there is nothing to report.
 //
 // It does not say what is wrong with the objects themselves: for that see
 // Module.UnresolvedReferences, CheckEPK, SegmentCoverage and the errors of

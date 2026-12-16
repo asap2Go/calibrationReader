@@ -29,6 +29,7 @@ func ExampleCalibrationData_Warnings() {
 	}
 	// Output:
 	// INSTANCE MyInstance: defined more than once, the last definition is used
+	// CHARACTERISTIC KI2: READ_WRITE is a keyword of MEASUREMENT and INSTANCE, it is ignored here
 }
 
 // Read a single value: internal value, physical value and unit.

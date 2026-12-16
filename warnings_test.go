@@ -40,13 +40,15 @@ func TestWarnings(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.Join(lines, "\r\n")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// this description file defines an instance twice
+	// this description file defines an instance twice and marks a
+	// CHARACTERISTIC with READ_WRITE
 	cd, err = ReadCalibration("testing/ASAP2_Demo_V171_allKeywords.a2l", path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
 		"INSTANCE MyInstance: defined more than once, the last definition is used",
+		"CHARACTERISTIC KI2: READ_WRITE is a keyword of MEASUREMENT and INSTANCE, it is ignored here",
 		"data file: line 3 skipped: not a record",
 		"data file: line " + strconv.Itoa(last+2) + " skipped: its byte count does not fit its length",
 	}
@@ -59,7 +61,7 @@ func TestWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := cd.Warnings(); !reflect.DeepEqual(got, want[:1]) {
+	if got := cd.Warnings(); !reflect.DeepEqual(got, want[:2]) {
 		t.Errorf("warnings of the description file alone: %q", got)
 	}
 }

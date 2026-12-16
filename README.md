@@ -344,10 +344,12 @@ meaning of the values is not part of the A2L: it is defined by the standard of t
       fmt.Println(w)
   }
   // INSTANCE MyInstance: defined more than once, the last definition is used
+  // CHARACTERISTIC KI2: READ_WRITE is a keyword of MEASUREMENT and INSTANCE, it is ignored here
   // data file: line 4297 skipped: its byte count does not fit its length
   ```
-  These are objects of the description file that are defined more than once, and lines of the
-  data file that are no valid records (a file that was cut off ends with one). Of a file with
+  These are objects of the description file that are defined more than once, a CHARACTERISTIC
+  marked READ_WRITE (a keyword the standard has at MEASUREMENT and INSTANCE only), and lines of
+  the data file that are no valid records (a file that was cut off ends with one). Of a file with
   very many such lines the first hundred are listed and the others counted. The same lists
   are `Module.Warnings()`, `A2L.Warnings()` and the field `Warnings` of the memory image.
   A wrong checksum of a record is not a warning but an error.

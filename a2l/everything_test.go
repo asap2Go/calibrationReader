@@ -170,8 +170,8 @@ func TestNoValueIsLost(t *testing.T) {
 	leaves(reflect.ValueOf(a), texts, numbers)
 	checked, once := 0, map[string]bool{}
 	for _, token := range tokensOf(t, string(text)) {
-		if isKeyword(token) || token == readOnlyToken || token == readWriteToken || token == reservedToken {
-			continue // the three are keywords that the list of keywords leaves out
+		if isKeyword(token) {
+			continue
 		}
 		checked++
 		if n, err := strconv.ParseFloat(token, 64); err == nil {

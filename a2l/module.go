@@ -75,13 +75,30 @@ func keep[T any](m *Module, dst map[string]T, keyword string, name string, objec
 	}
 }
 
-// Warnings returns what the parser put right while it read the module, in
-// the order of the file: an object that is defined more than once, of
-// which the last definition is kept. Empty for a module without such
-// findings. What stops the parser is its error; what is wrong with the
+// Warnings returns what the parser put right while it read the module: in
+// the order of the file the objects that are defined more than once, of
+// which the last definition is kept, and after them, by name, the objects
+// with a keyword the standard does not have in their block and that is read
+// all the same (READ_WRITE in a CHARACTERISTIC). Empty for a module without
+// such findings. What stops the parser is its error; what is wrong with the
 // objects themselves is found by UnresolvedReferences and by reading them.
 func (m *Module) Warnings() []string {
 	return m.warnings
+}
+
+// noteMisplacedKeywords adds a warning for every object that was read with
+// a keyword of another block. It is called once, when the module is parsed.
+func (m *Module) noteMisplacedKeywords() {
+	var names []string
+	for name := range m.Characteristics {
+		if c := m.Characteristics[name]; c.readWrite.valueSet {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		m.warnings = append(m.warnings, "CHARACTERISTIC "+name+": READ_WRITE is a keyword of MEASUREMENT and INSTANCE, it is ignored here")
+	}
 }
 
 // parseModuleHead reads the name and the long identifier of a MODULE. They

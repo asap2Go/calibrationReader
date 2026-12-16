@@ -383,6 +383,7 @@ func (m *Module) newLayoutInfo(rl *RecordLayout) *layoutInfo {
 // conversions, formulas). It is called once after parsing; afterwards the
 // caches are only read, so decoding may run concurrently.
 func (m *Module) prepareLayouts() {
+	m.noteMisplacedKeywords() // before the instances add objects of their own
 	m.layouts = make(map[string]*layoutInfo, len(m.RecordLayouts))
 	for name := range m.RecordLayouts {
 		rl := m.RecordLayouts[name]

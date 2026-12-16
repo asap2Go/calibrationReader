@@ -51,6 +51,10 @@ type Characteristic struct {
 	number                  Number
 	physUnit                physUnit
 	readOnly                readOnlyKeyword
+	// readWrite is set when the block holds READ_WRITE. The standard has the
+	// keyword at MEASUREMENT and INSTANCE only; description files that mark a
+	// CHARACTERISTIC with it are read, the module notes it (see Warnings).
+	readWrite               readWriteKeyword
 	refMemorySegment        refMemorySegment
 	stepSize                StepSize
 	symbolLink              symbolLink
@@ -237,6 +241,13 @@ forLoop:
 				break forLoop
 			}
 			log.Info().Msg("characteristic readOnly successfully parsed")
+		case readWriteToken:
+			c.readWrite, err = parseReadWrite(tok)
+			if err != nil {
+				log.Err(err).Msg("characteristic readWrite could not be parsed")
+				break forLoop
+			}
+			log.Info().Msg("characteristic readWrite successfully parsed")
 		case refMemorySegmentToken:
 			c.refMemorySegment, err = parseRefMemorySegment(tok)
 			if err != nil {
