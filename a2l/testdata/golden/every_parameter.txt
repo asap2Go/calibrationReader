@@ -1,0 +1,491 @@
+# FILE
+	ASAP2_VERSION = "1.71"
+	PROJECT = "Every"
+		LongIdentifier = "every optional parameter"
+		MODULE = "Mod"
+			LongIdentifier = "one object of each kind"
+# MODULE Mod
+AXIS_PTS AP_Every "axis points"
+	Address = "0x810000"
+	InputQuantity = "NO_INPUT_QUANTITY"
+	DepositIdent = "RL_Every" -> RECORD_LAYOUT RL_Every
+	MaxDiff = "0.25"
+	Conversion = "CM_Every"
+	MaxAxisPoints = "9"
+	LowerLimit = "-11.5"
+	UpperLimit = "311.5"
+	ANNOTATION
+		ANNOTATION_LABEL = "label of the axis points"
+		ANNOTATION_ORIGIN = "origin of the axis points"
+		ANNOTATION_TEXT = "text of the axis points"
+	BYTE_ORDER = "MSB_FIRST"
+	CALIBRATION_ACCESS = "CALIBRATION"
+	DEPOSIT = "DIFFERENCE"
+	DISPLAY_IDENTIFIER = "AP_Shown"
+	ECU_ADDRESS_EXTENSION = "12"
+	EXTENDED_LIMITS
+		LowerLimit = "-13.5"
+		UpperLimit = "313.5"
+	FORMAT = "%14.3"
+	FUNCTION_LIST = "2"
+		 = "Fn_Every" -> FUNCTION Fn_Every
+		 = "Fn_Other"
+	GUARD_RAILS
+	IF_DATA = "AXIS_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7202 \"of axis points\""
+	MONOTONY = "STRICT_INCREASE"
+	MAX_REFRESH
+		ScalingUnit = "15"
+		Rate = "16"
+	MODEL_LINK = "model/axis_points"
+	PHYS_UNIT = "unit of the axis points"
+	READ_ONLY
+	REF_MEMORY_SEGMENT = "Seg_Axis"
+	STEP_SIZE = "0.17"
+	SYMBOL_LINK
+		SymbolName = "symbol_of_axis_points"
+		Offset = "18"
+BLOB Blob_Every "blob"
+	Address = "0x840000"
+	Size = "45"
+	AddressType = "PWORD"
+	ANNOTATION
+		ANNOTATION_LABEL = "label of the blob"
+		ANNOTATION_ORIGIN = "origin of the blob"
+		ANNOTATION_TEXT = "text of the blob"
+	CALIBRATION_ACCESS = "NOT_IN_MCD_SYSTEM"
+	DISPLAY_IDENTIFIER = "Blob_Shown"
+	ECU_ADDRESS_EXTENSION = "46"
+	IF_DATA = "BLOB_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7204 \"of a blob\""
+	MAX_REFRESH
+		ScalingUnit = "47"
+		Rate = "48"
+	MODEL_LINK = "model/blob"
+	SYMBOL_LINK
+		SymbolName = "symbol_of_blob"
+		Offset = "49"
+CHARACTERISTIC Char_Every "characteristic"
+	Type = "CURVE"
+	Address = "0x830000"
+	Deposit = "RL_Every" -> RECORD_LAYOUT RL_Every
+	MaxDiff = "0.36"
+	Conversion = "CM_Every"
+	LowerLimit = "-37.5"
+	UpperLimit = "337.5"
+	AXIS_DESCR
+		Attribute = "STD_AXIS"
+		InputQuantity = "Meas_Every" -> MEASUREMENT Meas_Every
+		Conversion = "CM_Axis"
+		MaxAxisPoints = "38"
+		LowerLimit = "-39.5"
+		UpperLimit = "339.5"
+		ANNOTATION
+			ANNOTATION_LABEL = "label of the axis"
+			ANNOTATION_ORIGIN = "origin of the axis"
+			ANNOTATION_TEXT = "text of the axis"
+		BYTE_ORDER = "MSB_FIRST_MSW_LAST"
+		DEPOSIT = "ABSOLUTE"
+		EXTENDED_LIMITS
+			LowerLimit = "-40.5"
+			UpperLimit = "340.5"
+		FORMAT = "%41.5"
+		MAX_GRAD = "42.5"
+		MONOTONY = "MON_DECREASE"
+		PHYS_UNIT = "unit of the axis"
+		READ_ONLY
+		STEP_SIZE = "0.43"
+	BYTE_ORDER = "MSB_LAST_MSW_FIRST"
+	REF_MEMORY_SEGMENT = "Seg_Curve"
+	SYMBOL_LINK
+		SymbolName = "symbol_of_characteristic"
+		Offset = "44"
+CHARACTERISTIC Inst_Every "instance"
+	Type = "VAL_BLK"
+	Address = "0x850000"
+	Deposit = "RL_Every" -> RECORD_LAYOUT RL_Every
+	MaxDiff = "0.58"
+	Conversion = "CM_Every"
+	LowerLimit = "-59.5"
+	UpperLimit = "359.5"
+	BIT_MASK = "0x3C3C"
+	BYTE_ORDER = "MSB_LAST"
+	DISCRETE
+	ECU_ADDRESS_EXTENSION = "74"
+	MATRIX_DIM
+		DimX = "60"
+		DimY = "61"
+		DimZ = "62"
+	MAX_REFRESH
+		ScalingUnit = "75"
+		Rate = "76"
+	MODEL_LINK = "model/instance"
+	STEP_SIZE = "0.63"
+	SYMBOL_LINK
+		SymbolName = "symbol_of_instance"
+		Offset = "81"
+COMPU_TAB Tab_Every "table"
+	ConversionType = "TAB_NOINTP"
+	DEFAULT_VALUE = "text for the rest"
+	Values = "2"
+		82 = "83.5"
+		84 = "85.5"
+FRAME Frame_Every "frame"
+	ScalingUnit = "50"
+	Rate = "51"
+	FRAME_MEASUREMENT = "2"
+		 = "Meas_Every" -> MEASUREMENT Meas_Every
+		 = "Meas_Framed"
+	IF_DATA = "FRAME_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7205 \"of a frame\""
+FUNCTION Fn_Every "function"
+	ANNOTATION
+		ANNOTATION_LABEL = "label of the function"
+		ANNOTATION_ORIGIN = "origin of the function"
+		ANNOTATION_TEXT = "text of the function"
+	IF_DATA = "FN_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7206 \"of a function\""
+GROUP Group_Every "group"
+	ANNOTATION
+		ANNOTATION_LABEL = "label of the group"
+		ANNOTATION_ORIGIN = "origin of the group"
+		ANNOTATION_TEXT = "text of the group"
+	IF_DATA = "GROUP_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7207 \"of a group\""
+INSTANCE Inst_Every "instance"
+	TypeDefName = "TC_Every" -> TYPEDEF_CHARACTERISTIC TC_Every
+	Address = "0x850000"
+	ANNOTATION
+		ANNOTATION_LABEL = "label of the instance"
+		ANNOTATION_ORIGIN = "origin of the instance"
+		ANNOTATION_TEXT = "text of the instance"
+	ECU_ADDRESS_EXTENSION = "74"
+	IF_DATA = "INST_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7208 \"of an instance\""
+	LAYOUT = "COLUMN_DIR"
+	MAX_REFRESH
+		ScalingUnit = "75"
+		Rate = "76"
+	MODEL_LINK = "model/instance"
+	OVERWRITE = "Part"
+		AxisNumer = "77"
+		EXTENDED_LIMITS
+			LowerLimit = "-78.5"
+			UpperLimit = "378.5"
+		FORMAT = "%79.8"
+		LIMITS
+			LowerLimit = "-80.5"
+			UpperLimit = "380.5"
+		MONOTONY = "STRICT_DECREASE"
+		PHYS_UNIT = "unit of the overwrite"
+	READ_WRITE
+	SYMBOL_LINK
+		SymbolName = "symbol_of_instance"
+		Offset = "81"
+MEASUREMENT Meas_Every "measurement"
+	Datatype = "UWORD"
+	Conversion = "CM_Every"
+	Resolution = "19"
+	Accuracy = "0.21"
+	LowerLimit = "-22.5"
+	UpperLimit = "322.5"
+	ANNOTATION
+		ANNOTATION_LABEL = "label of the measurement"
+		ANNOTATION_ORIGIN = "origin of the measurement"
+		ANNOTATION_TEXT = "text of the measurement"
+	AddressType = "PLONGLONG"
+	ARRAY_SIZE = "23"
+	BIT_MASK = "0x0FF0"
+	BIT_OPERATION
+		LEFT_SHIFT = "24"
+		RIGHT_SHIFT = "25"
+		SIGN_EXTEND
+	BYTE_ORDER = "MSB_LAST"
+	DISCRETE
+	DISPLAY_IDENTIFIER = "Meas_Shown"
+	ECU_ADDRESS = "0x820000"
+	ECU_ADDRESS_EXTENSION = "26"
+	ERROR_MASK = "0xF00F"
+	FORMAT = "%27.4"
+	FUNCTION_LIST = "1"
+		 = "Fn_Measured"
+	IF_DATA = "MEAS_TOOL"
+		Not structured = "the MODULE has no A2ML block"
+		Words = "7203 \"of a measurement\""
+	LAYOUT = "COLUMN_DIR"
+	MATRIX_DIM
+		DimX = "28"
+		DimY = "29"
+		DimZ = "30"
+		Dim4 = "31"
+		Dim5 = "32"
+	MAX_REFRESH
+		ScalingUnit = "33"
+		Rate = "34"
+	MODEL_LINK = "model/measurement"
+	PHYS_UNIT = "unit of the measurement"
+	READ_WRITE
+	REF_MEMORY_SEGMENT = "Seg_Measured"
+	SYMBOL_LINK
+		SymbolName = "symbol_of_measurement"
+		Offset = "35"
+	VIRTUAL = "2"
+		 = "Meas_First"
+		 = "Meas_Second"
+MOD_PAR MOD_PAR
+	Comment = "parameters of the module"
+	MEMORY_LAYOUT
+		PrgType = "PRG_DATA"
+		Address = "0x700000"
+		Size = "0x7100"
+		Offset = "-1 -2 -3 -4 -5"
+		IF_DATA = "LAYOUT_TOOL"
+			Not structured = "the MODULE has no A2ML block"
+			Words = "7201 \"of a memory layout\""
+RECORD_LAYOUT RL_Every
+	FNC_VALUES
+		Position = "101"
+		Datatype = "FLOAT32_IEEE"
+		IndexMode = "ROW_DIR"
+		Addresstype = "DIRECT"
+	IDENTIFICATION
+		Position = "102"
+		Datatype = "UWORD"
+	AXIS_PTS_X
+		Position = "103"
+		Datatype = "UBYTE"
+		IndexIncr = "INDEX_INCR"
+		Addressing = "DIRECT"
+	AXIS_PTS_Y
+		Position = "104"
+		Datatype = "SBYTE"
+		IndexIncr = "INDEX_DECR"
+		Addressing = "PBYTE"
+	AXIS_PTS_Z
+		Position = "105"
+		Datatype = "UWORD"
+		IndexIncr = "INDEX_INCR"
+		Addressing = "PWORD"
+	AXIS_PTS_4
+		Position = "106"
+		Datatype = "SWORD"
+		IndexIncr = "INDEX_DECR"
+		Addressing = "PLONG"
+	AXIS_PTS_5
+		Position = "107"
+		Datatype = "ULONG"
+		IndexIncr = "INDEX_INCR"
+		Addressing = "PLONGLONG"
+	AXIS_RESCALE_X
+		Position = "108"
+		Datatype = "SLONG"
+		MaxNumberOfRescalePairs = "93"
+		IndexIncr = "INDEX_INCR"
+		Adressing = "DIRECT"
+	DIST_OP_X
+		Position = "109"
+		Datatype = "A_UINT64"
+	DIST_OP_Y
+		Position = "110"
+		Datatype = "A_INT64"
+	DIST_OP_Z
+		Position = "111"
+		Datatype = "FLOAT16_IEEE"
+	DIST_OP_4
+		Position = "112"
+		Datatype = "FLOAT32_IEEE"
+	DIST_OP_5
+		Position = "113"
+		Datatype = "FLOAT64_IEEE"
+	NO_AXIS_PTS_X
+		Position = "114"
+		Datatype = "UBYTE"
+	NO_AXIS_PTS_Y
+		Position = "115"
+		Datatype = "SBYTE"
+	NO_AXIS_PTS_Z
+		Position = "116"
+		Datatype = "UWORD"
+	NO_AXIS_PTS_4
+		Position = "117"
+		Datatype = "SWORD"
+	NO_AXIS_PTS_5
+		Position = "118"
+		Datatype = "ULONG"
+	NO_RESCALE_X
+		Position = "119"
+		Datatype = "SLONG"
+	OFFSET_X
+		Position = "120"
+		Datatype = "A_UINT64"
+	OFFSET_Y
+		Position = "121"
+		Datatype = "A_INT64"
+	OFFSET_Z
+		Position = "122"
+		Datatype = "FLOAT16_IEEE"
+	OFFSET_4
+		Position = "123"
+		Datatype = "FLOAT32_IEEE"
+	OFFSET_5
+		Position = "124"
+		Datatype = "FLOAT64_IEEE"
+	RESERVED
+		Position = "125"
+		DataSize = "BYTE"
+	RESERVED
+		Position = "126"
+		DataSize = "WORD"
+	RESERVED
+		Position = "127"
+		DataSize = "LONG"
+	RIP_ADDR_W
+		Position = "128"
+		Datatype = "UBYTE"
+	RIP_ADDR_X
+		Position = "129"
+		Datatype = "SBYTE"
+	RIP_ADDR_Y
+		Position = "130"
+		Datatype = "UWORD"
+	RIP_ADDR_Z
+		Position = "131"
+		Datatype = "SWORD"
+	RIP_ADDR_4
+		Position = "132"
+		Datatype = "ULONG"
+	RIP_ADDR_5
+		Position = "133"
+		Datatype = "SLONG"
+	SRC_ADDR_X
+		Position = "134"
+		Datatype = "A_UINT64"
+	SRC_ADDR_Y
+		Position = "135"
+		Datatype = "A_INT64"
+	SRC_ADDR_Z
+		Position = "136"
+		Datatype = "FLOAT16_IEEE"
+	SRC_ADDR_4
+		Position = "137"
+		Datatype = "FLOAT32_IEEE"
+	SRC_ADDR_5
+		Position = "138"
+		Datatype = "FLOAT64_IEEE"
+	SHIFT_OP_X
+		Position = "139"
+		Datatype = "UBYTE"
+	SHIFT_OP_Y
+		Position = "140"
+		Datatype = "SBYTE"
+	SHIFT_OP_Z
+		Position = "141"
+		Datatype = "UWORD"
+	SHIFT_OP_4
+		Position = "142"
+		Datatype = "SWORD"
+	SHIFT_OP_5
+		Position = "143"
+		Datatype = "ULONG"
+	ALIGNMENT_BYTE = "86"
+	ALIGNMENT_FLOAT16_IEEE = "90"
+	ALIGNMENT_FLOAT32_IEEE = "91"
+	ALIGNMENT_FLOAT64_IEEE = "92"
+	ALIGNMENT_INT64 = "89"
+	ALIGNMENT_LONG = "88"
+	ALIGNMENT_WORD = "87"
+	FIX_NO_AXIS_PTS_X = "94"
+	FIX_NO_AXIS_PTS_Y = "95"
+	FIX_NO_AXIS_PTS_Z = "96"
+	FIX_NO_AXIS_PTS_4 = "97"
+	FIX_NO_AXIS_PTS_5 = "98"
+	STATIC_RECORD_LAYOUT
+	STATIC_ADDRESS_OFFSETS
+TYPEDEF_AXIS TA_Every "type of an axis"
+	InputQuantity = "Meas_Every" -> MEASUREMENT Meas_Every
+	RecordLayout = "RL_Every" -> RECORD_LAYOUT RL_Every
+	MaxDiff = "0.52"
+	Conversion = "CM_Every"
+	MaxAxisPoints = "53"
+	LowerLimit = "-54.5"
+	UpperLimit = "354.5"
+	BYTE_ORDER = "MSB_FIRST"
+	DEPOSIT = "DIFFERENCE"
+	EXTENDED_LIMITS
+		LowerLimit = "-55.5"
+		UpperLimit = "355.5"
+	FORMAT = "%56.6"
+	MONOTONY = "MON_INCREASE"
+	PHYS_UNIT = "unit of the type of an axis"
+	STEP_SIZE = "0.57"
+TYPEDEF_CHARACTERISTIC TC_Every "type of a characteristic"
+	Type = "VAL_BLK"
+	RecordLayout = "RL_Every" -> RECORD_LAYOUT RL_Every
+	MaxDiff = "0.58"
+	Conversion = "CM_Every"
+	LowerLimit = "-59.5"
+	UpperLimit = "359.5"
+	BIT_MASK = "0x3C3C"
+	BYTE_ORDER = "MSB_LAST"
+	DISCRETE
+	MATRIX_DIM
+		DimX = "60"
+		DimY = "61"
+		DimZ = "62"
+	STEP_SIZE = "0.63"
+TYPEDEF_MEASUREMENT TM_Every "type of a measurement"
+	Datatype = "SLONG"
+	Conversion = "CM_Every"
+	Resolution = "64"
+	Accuracy = "0.65"
+	LowerLimit = "-66.5"
+	UpperLimit = "366.5"
+	AddressType = "PBYTE"
+	BIT_MASK = "0xC3C3"
+	BIT_OPERATION
+		RIGHT_SHIFT = "67"
+	BYTE_ORDER = "MSB_FIRST"
+	DISCRETE
+	FORMAT = "%68.7"
+	MATRIX_DIM
+		DimX = "69"
+		DimY = "70"
+	PHYS_UNIT = "unit of the type of a measurement"
+TYPEDEF_STRUCTURE TS_Every "type of a structure"
+	Size = "99"
+	STRUCTURE_COMPONENT = "Part"
+		TypeDefName = "TM_Every" -> TYPEDEF_MEASUREMENT TM_Every
+		AddressOffset = "72"
+		LAYOUT = "ROW_DIR"
+		MATRIX_DIM
+			DimX = "73"
+		SYMBOL_TYPE_LINK = "symbol_of_part"
+	SYMBOL_TYPE_LINK = "symbol_of_structure"
+# REFERENCED BY
+FUNCTION Fn_Every
+	AXIS_PTS AP_Every
+MEASUREMENT Meas_Every
+	CHARACTERISTIC Char_Every
+	FRAME Frame_Every
+	TYPEDEF_AXIS TA_Every
+RECORD_LAYOUT RL_Every
+	AXIS_PTS AP_Every
+	CHARACTERISTIC Char_Every
+	CHARACTERISTIC Inst_Every
+	TYPEDEF_AXIS TA_Every
+	TYPEDEF_CHARACTERISTIC TC_Every
+TYPEDEF_CHARACTERISTIC TC_Every
+	INSTANCE Inst_Every
+TYPEDEF_MEASUREMENT TM_Every
+	TYPEDEF_STRUCTURE TS_Every
+# UNRESOLVED
+CHARACTERISTIC Char_Every: COMPU_METHOD "CM_Every" not found
+CHARACTERISTIC Char_Every axis 1: COMPU_METHOD "CM_Axis" not found
+CHARACTERISTIC Inst_Every: COMPU_METHOD "CM_Every" not found
+AXIS_PTS AP_Every: COMPU_METHOD "CM_Every" not found
