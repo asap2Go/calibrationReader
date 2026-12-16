@@ -318,7 +318,9 @@ meaning of the values is not part of the A2L: it is defined by the standard of t
 
 ## Using it as a library
 - **Several modules.** An A2L can hold several MODULEs; nearly all real files have one.
-  `cd.ModuleIndex` selects the module used by `ReadValues` and `Module()` (default 0).
+  `cd.Modules()` lists them, and `cd.SelectModule(i)` chooses the one that `ReadValues`,
+  `ReadAllValues`, `CheckEPK`, `SegmentCoverage` and `Module()` use (default 0, kept in
+  `cd.ModuleIndex`).
 - **Concurrency.** After loading, reading is safe from several goroutines (`ReadAllValues`
   does exactly that). Several files can be loaded from several goroutines; their A2L files
   are parsed one after the other. Writing changes the memory image and must not run at the same time as

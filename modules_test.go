@@ -32,8 +32,13 @@ func TestModuleIndex(t *testing.T) {
 	if w := cd.Warnings(); w != nil {
 		t.Errorf("warnings: %q (the same names in two modules are no duplicates)", w)
 	}
+	if ms := cd.Modules(); len(ms) != 2 || ms[1] != &cd.A2l.Project.Modules[1] {
+		t.Fatalf("Modules: %v", ms)
+	}
 	for index, c := range []struct{ here, notHere string }{{name, renamed}, {renamed, name}} {
-		cd.ModuleIndex = uint8(index)
+		if err := cd.SelectModule(index); err != nil || int(cd.ModuleIndex) != index {
+			t.Fatalf("SelectModule(%d): %v, ModuleIndex %d", index, err, cd.ModuleIndex)
+		}
 		v, err := cd.ReadValues(c.here)
 		if err != nil || len(v.Phys) != 1 || v.Phys[0] != 20 {
 			t.Errorf("module %d: %s reads %v, %v", index, c.here, v.Phys, err)
@@ -46,8 +51,17 @@ func TestModuleIndex(t *testing.T) {
 			t.Errorf("module %d: %d values, %d errors, want 111 and none", index, len(values), len(errs))
 		}
 	}
+	for _, index := range []int{-1, 2, 256} {
+		if err := cd.SelectModule(index); err == nil || cd.ModuleIndex != 1 {
+			t.Errorf("SelectModule(%d) is accepted: %v, ModuleIndex %d", index, err, cd.ModuleIndex)
+		}
+	}
 	cd.ModuleIndex = 2
 	if _, err := cd.Module(); err == nil {
 		t.Error("a module index behind the last module is accepted")
+	}
+	var none CalibrationData
+	if none.Modules() != nil || none.SelectModule(0) == nil {
+		t.Error("data without description file has modules")
 	}
 }

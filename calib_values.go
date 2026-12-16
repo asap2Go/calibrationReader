@@ -2,6 +2,7 @@ package calibrationReader
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"sync"
 
@@ -22,6 +23,32 @@ func (cd *CalibrationData) Module() (*a2l.Module, error) {
 		return nil, fmt.Errorf("module index %d out of range", cd.ModuleIndex)
 	}
 	return &cd.A2l.Project.Modules[cd.ModuleIndex], nil
+}
+
+// Modules returns all modules of the description file in the order of the
+// file, nil without description file. Nearly all files have one; the one
+// that ReadValues and Module use is chosen with SelectModule.
+func (cd *CalibrationData) Modules() []*a2l.Module {
+	if len(cd.A2l.Project.Modules) == 0 {
+		return nil
+	}
+	out := make([]*a2l.Module, len(cd.A2l.Project.Modules))
+	for i := range out {
+		out[i] = &cd.A2l.Project.Modules[i]
+	}
+	return out
+}
+
+// SelectModule chooses the module that ReadValues, ReadAllValues, CheckEPK,
+// SegmentCoverage and Module use: index is its position in Modules,
+// counted from 0. It sets ModuleIndex and refuses an index that is no
+// module. The data file is the same for all modules.
+func (cd *CalibrationData) SelectModule(index int) error {
+	if index < 0 || index >= len(cd.A2l.Project.Modules) || index > math.MaxUint8 {
+		return fmt.Errorf("module index %d out of range: the description file has %d modules", index, len(cd.A2l.Project.Modules))
+	}
+	cd.ModuleIndex = uint8(index)
+	return nil
 }
 
 // ReadValues decodes the CHARACTERISTIC, AXIS_PTS or BLOB with the given name
