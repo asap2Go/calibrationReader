@@ -10,6 +10,8 @@ saved as a new data file.
 ## Contents
 - [What it does](#what-it-does)
 - [Installation](#installation)
+- [Versioning](#versioning)
+- [Changes from v1](#changes-from-v1)
 - [Quick start](#quick-start)
 - [Examples](#examples)
 - [The result of ReadValues](#the-result-of-readvalues)
@@ -50,6 +52,54 @@ The module needs Go 1.27.5 or newer: go.mod asks for that release, so that every
 uses the library is built with the security fixes of the standard library up to it. The tests
 run on Linux and Windows.
 Its only dependency is [float16](https://github.com/x448/float16).
+
+## Versioning
+From version 2 on the module follows [semantic versioning](https://semver.org): a patch
+version (v2.0.1) fixes errors and leaves the API as it is, a minor version (v2.1.0) adds to the
+API, and a program written for v2.0.0 builds and works with every later v2 release. A change
+that would break such programs only comes with a new major version, which has a module path
+of its own (`github.com/asap2Go/calibrationReader/v3`), so that programs move to it when they
+choose to. Every commit is checked against the last release with
+[gorelease](https://pkg.go.dev/golang.org/x/exp/cmd/gorelease) (job `api` of the workflow
+`go-build-test-and-license.yml`).
+
+- The API is what the packages `calibrationReader`, `a2l`, `cdfx`, `ihex32`, `srec19` and
+  `memory` export. `internal/` and the command line tools in `cmd/` are not part of it.
+- The names of the properties that `Module.Element` returns are kept like the API: programs
+  show them and look for them (`Unit`). A test compares them with golden files
+  (`a2l/testdata/golden`).
+- The texts of errors and of log messages may become clearer in any release. Programs tell
+  errors apart with `errors.Is` and `errors.As` (see [Errors](#using-it-as-a-library)), not by
+  their text.
+- The Go release that go.mod requires may rise with a minor version, when security fixes of
+  the standard library call for it.
+
+## Changes from v1
+- **Module path.** The module is `github.com/asap2Go/calibrationReader/v2`; the import paths of
+  all packages begin with it.
+- **Logging with log/slog.** `SetLogger` takes a `*slog.Logger` instead of a zerolog logger, in
+  every package. Nothing is logged by default. `SetLogger` and `a2l.SetParallelism` may be called
+  at any time, also while files are being read.
+- **Options per call.** `ReadCalibration`, `ReadDescription`, `ReadDataFile`, `ParseFromFile` of
+  `a2l`, `ihex32` and `srec19`, and `ReadFile` and `Parse` of `cdfx` take options:
+  `WithLogger(l)` and `WithParallelism(n)` (`cdfx` has a logger only). Calls without options
+  stay as they are.
+- **ReadFile.** `a2l`, `ihex32` and `srec19` have `ReadFile`, as `cdfx` has; `ParseFromFile`
+  stays and does the same (`a2l.ReadFile` returns a `*A2L`, `a2l.ParseFromFile` an `A2L`).
+- **Typed errors.** `a2l.ObjectError` names the object an error is about; `a2l.ErrNotFound`,
+  `a2l.ErrReadOnly`, `a2l.ErrOutOfLimits`, `a2l.ErrNotMonotonic`,
+  `calibrationReader.ErrNoDataFile` and `calibrationReader.ErrUnsupportedFile` name the cause.
+  The texts are those of v1, except that errors of a BLOB begin with `BLOB` instead of `blob`,
+  errors of virtual and dependent characteristics with the CHARACTERISTIC
+  (`CHARACTERISTIC X: VIRTUAL_CHARACTERISTIC: ...`), and that the readers of data files add
+  the cause to `could not read file`.
+- **Data files by extension.** `ReadDataFile` chooses the reader by the extension of the name
+  alone: `data.hex.bak` is no longer read as Intel HEX.
+- **Choosing a module.** `CalibrationData.Modules` and `SelectModule`.
+- **CDF files.** `cdfx.SetLogger`; the reader logs the instances of which it reads the first
+  variant only.
+- **Go 1.27.5** or newer is required.
+- `vendor/` is gone from the repository; programs that use the module never saw it.
 
 ## Quick start
 ```go
@@ -471,7 +521,11 @@ Not implemented:
   file for these three.
 - The element view is tested with the demo file that uses all keywords: every keyword it shows
   must be a keyword of that file, every reference must lead to an object that exists, and the
-  tables behind it must name fields that exist (`a2l/elements_test.go`).
+  tables behind it must name fields that exist (`a2l/elements_test.go`). What it shows of the
+  demo files, every object with its properties and references, and the texts of the errors of
+  reading and of refused writes are kept in golden files (`a2l/golden_test.go`,
+  `a2l/testdata/golden`); `go test ./a2l -run TestGolden -update` writes them anew when a change
+  is meant.
 - The CDF reader is tested with the CDFX file of the demo (`cdfx/cdfx_test.go`); the comparison
   of decoded values with that file uses the same reader.
 - A2ML and IF_DATA are tested with the demo files and with constructed cases
@@ -494,7 +548,7 @@ Not implemented:
 - The command line tools run inside the tests with the demo files (`cmd/a2lvalues/main_test.go`,
   `cmd/a2lset/main_test.go`): their output, their exit codes, and the data file `a2lset` writes.
 - The examples of this README run as part of `go test` (`example_test.go`).
-- The tests reach 93 % of the statements, counted over all packages together:
+- The tests reach 94 % of the statements, counted over all packages together:
   ```
   go test -coverpkg=./... -coverprofile=cover.out ./...
   go tool cover -func=cover.out
