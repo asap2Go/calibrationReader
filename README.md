@@ -46,7 +46,8 @@ import (
     "github.com/asap2Go/calibrationReader/a2l"
 )
 ```
-The module declares Go 1.18 and is developed with Go 1.24; the tests run on Linux and Windows.
+The module needs Go 1.26 or newer, which its dependencies ask for (golang.org/x/sys), and is
+developed with Go 1.27; the tests run on Linux and Windows.
 Its only dependencies are [zerolog](https://github.com/rs/zerolog) and
 [float16](https://github.com/x448/float16).
 
