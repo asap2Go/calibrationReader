@@ -1,6 +1,7 @@
 package ihex32
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,5 +27,21 @@ func TestFilesThatCannotBeRead(t *testing.T) {
 	}
 	if im, err := ParseFromFile(empty); err != nil || im.Size() != 0 {
 		t.Errorf("an empty file: %v, %v", im, err)
+	}
+}
+
+// Hexadecimal digits in pairs are bytes, in either case of the letters;
+// anything else is refused.
+func TestHexToByteSlice(t *testing.T) {
+	if b, err := HexToByteSlice("00ff7Fa5"); err != nil || !bytes.Equal(b, []byte{0x00, 0xFF, 0x7F, 0xA5}) {
+		t.Errorf("00ff7Fa5: %v, %v", b, err)
+	}
+	if b, err := HexToByteSlice(""); err != nil || len(b) != 0 {
+		t.Errorf("no digits: %v, %v", b, err)
+	}
+	for _, text := range []string{"0", "0g", "00 1", ":00"} {
+		if b, err := HexToByteSlice(text); err == nil {
+			t.Errorf("%q gives %v", text, b)
+		}
 	}
 }
