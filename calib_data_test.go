@@ -2,6 +2,8 @@ package calibrationReader
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -85,6 +87,27 @@ func TestReadDescriptionAndDataFile(t *testing.T) {
 	}
 	if _, err := ReadDataFile("testing/ASAP2_Demo_V171.cdfx"); err == nil {
 		t.Error("a file that is neither HEX nor S19 was accepted")
+	}
+	// the extension alone decides, in any letter case
+	dir := t.TempDir()
+	hex, err := os.ReadFile("testing/ASAP2_Demo_V171.hex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, ok := range map[string]bool{"UPPER.HEX": true, "data.hex.bak": false, "data.s19.hex": true, "data.hexdump": false} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, hex, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReadDataFile(path); (err == nil) != ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "folder.hex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadDataFile(filepath.Join(dir, "folder.hex", "data.bin")); err == nil || err.Error() != "unsupported hex file type" {
+		t.Errorf("a file in a folder named like a HEX file: %v", err)
 	}
 	if _, err := ReadDescription("testing/missing.a2l"); err == nil {
 		t.Error("a missing description was accepted")

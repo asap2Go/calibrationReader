@@ -20,6 +20,7 @@ package calibrationReader
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -138,17 +139,19 @@ func readHex(wg *sync.WaitGroup, ch chan *memory.Image, ce chan error, hexFilePa
 }
 
 // ReadDataFile reads a data file without a description file. The kind of
-// file is taken from its name: ".hex" is read as Intel HEX, ".s19" as
-// Motorola S19.
+// file is taken from the extension of its name, in any letter case: ".hex"
+// is read as Intel HEX, ".s19" as Motorola S19.
 func ReadDataFile(path string, opts ...Option) (*memory.Image, error) {
 	return readDataFile(path, settingsOf(opts))
 }
 
 func readDataFile(path string, s settings) (*memory.Image, error) {
-	switch lower := strings.ToLower(path); {
-	case strings.Contains(lower, ".hex"):
+	// only the extension counts: data.hex.bak is no HEX file, and the
+	// name of a folder does not make a file one
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".hex":
 		return ihex32.ReadFile(path, s.ihex32()...)
-	case strings.Contains(lower, ".s19"):
+	case ".s19":
 		return srec19.ReadFile(path, s.srec19()...)
 	}
 	return nil, errors.New("unsupported hex file type")
