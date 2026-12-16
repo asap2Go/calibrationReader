@@ -2,10 +2,10 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-/*The BIT_MASK keyword can be used to mask out single bits of the value to be
+/*
+The BIT_MASK keyword can be used to mask out single bits of the value to be
 processed. The least significant bit in BIT_MASK determines how far the masked value is
 shifted to the right.
 Example:
@@ -24,7 +24,8 @@ samples are valid only while no keyword BIT_OPERATION is used. If the
 keyword BIT_OPERATION is used then its defined parameters dominate those
 parameters of the BIT_MASK keyword.
 If it is required to use BIT_MASK without a shift operation, then use BIT_OPERATION
-with a right or left shift of zero, as shown in the following example.*/
+with a right or left shift of zero, as shown in the following example.
+*/
 type bitMask struct {
 	mask    string //uint32
 	maskSet bool

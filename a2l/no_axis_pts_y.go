@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 	"strconv"
-
 )
 
 type NoAxisPtsY struct {

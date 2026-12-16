@@ -28,7 +28,7 @@ type AxisValues struct {
 	// SWORD, FLOAT32_IEEE, ...); empty for axes that are not stored as points.
 	DataType string
 	Format   string // display format of the axis points
-	Unit      string   // physical unit of the axis points
+	Unit     string // physical unit of the axis points
 }
 
 // CalibrationValues is the decoded content of a CHARACTERISTIC, AXIS_PTS or BLOB.
@@ -46,7 +46,7 @@ type CalibrationValues struct {
 	// DataType is the data type the values have in memory (UBYTE, SWORD,
 	// FLOAT32_IEEE, ...); empty for BLOB and for calculated values.
 	DataType string
-	Axes   []AxisValues
+	Axes     []AxisValues
 	// RescalePairs is set for AXIS_PTS with AXIS_RESCALE_X: (axis, virtual) pairs.
 	RescalePairs [][2]float64
 	// Format is the display format ("%<length>.<layout>") from FORMAT or the COMPU_METHOD.

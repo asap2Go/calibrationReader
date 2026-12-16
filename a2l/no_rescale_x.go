@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 	"strconv"
-
 )
 
 // NoRescaleX defines the actual number of rescaling axis point value pairs.

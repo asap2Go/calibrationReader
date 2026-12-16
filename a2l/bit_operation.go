@@ -2,13 +2,14 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-/*The BIT_OPERATION keyword can be used to perform operation on the masked out value.
+/*
+The BIT_OPERATION keyword can be used to perform operation on the masked out value.
 First BIT_MASK will be applied on measurement data, then LEFT_SHIFT / RIGHT_SHIFT is performed and last the SIGN_EXTEND is carried out.
 SIGN_EXTEND means that the sign bit (masked data’s leftmost bit) will be copied to all bit positions to the left of the sign bit.
-This results in a new datatype with the same signed value as the masked data.*/
+This results in a new datatype with the same signed value as the masked data.
+*/
 type bitOperation struct {
 	//Number of positions to left shift data, zeros will be shifted in from the right.
 	leftShift LeftShift

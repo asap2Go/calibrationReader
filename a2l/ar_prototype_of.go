@@ -2,11 +2,10 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-//arPrototypeOf usage shall not lead to circular dependencies between functions and prototypes.
-//arPrototypeOf shall not reference to the FUNCTION where it is stated.
+// arPrototypeOf usage shall not lead to circular dependencies between functions and prototypes.
+// arPrototypeOf shall not reference to the FUNCTION where it is stated.
 type arPrototypeOf struct {
 	//Name of the FUNCTION which describes the "SwComponentType" from which "SwComponentPrototype" is derived.
 	name    string

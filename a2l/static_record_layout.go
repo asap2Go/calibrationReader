@@ -1,7 +1,7 @@
 package a2l
 
-
-/*staticRecordLayoutKeyword states that
+/*
+staticRecordLayoutKeyword states that
 for calibration objects with a dynamic number of axis points
 the calibration object does not compact or expand data
 when removing or inserting axis points.
@@ -11,7 +11,8 @@ independent of the actual number of axis points.
 If the parameter STATIC_RECORD_LAYOUT is missing,
 the calibration objects referencing this record layout do compact / extend data when
 removing resp. inserting axis points and the addresses of the record layout elements
-depend on the actual number of axis points.*/
+depend on the actual number of axis points.
+*/
 type staticRecordLayoutKeyword struct {
 	value    bool
 	valueSet bool

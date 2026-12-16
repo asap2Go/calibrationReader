@@ -1,6 +1,5 @@
 package a2l
 
-
 type readWriteKeyword struct {
 	value    bool
 	valueSet bool

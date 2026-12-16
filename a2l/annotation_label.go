@@ -2,10 +2,9 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-//annotationLabel is the label or title of the annotation
+// annotationLabel is the label or title of the annotation
 type annotationLabel struct {
 	label    string
 	labelSet bool

@@ -2,7 +2,6 @@ package a2l
 
 import (
 	"errors"
-
 )
 
 type refMeasurement struct {

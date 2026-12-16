@@ -2,11 +2,10 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-//annotationText may represent a multi-line ASCII description text (voluminous description).
-//Its purpose is to be an application note which explains the function of an identifier for the calibration engineer.
+// annotationText may represent a multi-line ASCII description text (voluminous description).
+// Its purpose is to be an application note which explains the function of an identifier for the calibration engineer.
 type annotationText struct {
 	annotationText    string
 	annotationTextSet bool

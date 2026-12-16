@@ -2,10 +2,10 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-/*This model_link can be used to reference a software model object the
+/*
+This model_link can be used to reference a software model object the
 CHARACTERISTIC, AXIS_PTS, BLOB, INSTANCE or MEASUREMENT was derived from.
 Note:
 The model_link does not have to be unique and is not referenced elsewhere in the A2L file.
@@ -17,7 +17,8 @@ To allow a round trip (model, A2L file, data exchange file, model)
 the model name must be transferred to the calibration world.
 The A2L file generation may add the model object name to the A2L file via the
 MODEL_LINK additionally to the ASAP2 object name.
-or further process steps the MC-System may transfer the MODEL_LINK to data exchan*/
+or further process steps the MC-System may transfer the MODEL_LINK to data exchan
+*/
 type modelLink struct {
 	//parameter name in the software model object
 	modelName    string

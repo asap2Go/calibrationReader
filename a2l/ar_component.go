@@ -2,10 +2,10 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-/*This keyword shall be used if the function is derived from an AUTOSAR
+/*
+This keyword shall be used if the function is derived from an AUTOSAR
 "SwComponentType" or "SwComponentPrototype" as a link into the AUTOSAR model,
 e.g. for referencing the documentation of the component.
 The "SwComponentType" shall appear as function to give a link to the documentation of
@@ -13,7 +13,8 @@ the component type and as container for any existing shared parameters.
 The "SwComponentPrototype" shall appear as function to give a link to the documentation
 of the component instance and as container for any provided or received or local
 variables (MEASUREMENTs) and calibration parameters (CHARACTERISTICs). It shall
-reference it’s "SwComponentType" using the keyword AR_PROTOTYPE_OF .*/
+reference it’s "SwComponentType" using the keyword AR_PROTOTYPE_OF .
+*/
 type arComponent struct {
 	/*Specifies the kind of "SwComponentType" in the
 	AUTOSAR system. The list of possible component types

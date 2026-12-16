@@ -1,6 +1,5 @@
 package a2l
 
-
 type readOnlyKeyword struct {
 	value    bool
 	valueSet bool

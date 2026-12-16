@@ -1,6 +1,5 @@
 package a2l
 
-
 type discreteKeyword struct {
 	value    bool
 	valueSet bool

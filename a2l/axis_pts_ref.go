@@ -2,12 +2,13 @@ package a2l
 
 import (
 	"errors"
-
 )
 
-/*If the addresses of the axis point values are separated from the table values in the
+/*
+If the addresses of the axis point values are separated from the table values in the
 emulation memory and must be described by a special AXIS_PTS data record,
-the data record is referenced by means of the keyword AXIS_PTS_REF.*/
+the data record is referenced by means of the keyword AXIS_PTS_REF.
+*/
 type axisPtsRef struct {
 	/*axisPoints name of the AXIS_PTS data record which describes the
 	common axis points distribution (group axis points and record layout: see AXIS_PTS).

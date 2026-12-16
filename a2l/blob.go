@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 	"strconv"
-
 )
 
 // Specification of a binary blob object which has no further semantic interpretation in the MCD system.

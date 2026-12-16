@@ -7,8 +7,8 @@ import (
 	"strconv"
 )
 
-//transformer may represent a voluminous description.
-//Its purpose is to be e.g. an application note which explains the function of an identifier for the calibration engineer.
+// transformer may represent a voluminous description.
+// Its purpose is to be e.g. an application note which explains the function of an identifier for the calibration engineer.
 type transformer struct {
 	name                  string
 	nameSet               bool

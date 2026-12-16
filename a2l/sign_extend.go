@@ -1,6 +1,5 @@
 package a2l
 
-
 type SignExtendKeyword struct {
 	value    bool
 	valueSet bool

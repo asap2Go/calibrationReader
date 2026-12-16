@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 	"strconv"
-
 )
 
 // Identification defines an 'identifier' in an adjustable object.

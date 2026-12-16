@@ -1,6 +1,5 @@
 package a2l
 
-
 type staticAddressOffsetsKeyword struct {
 	value    bool
 	valueSet bool

@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 	"strconv"
-
 )
 
 // srcAddrY is the description of the address of the input quantity in an adjustable object

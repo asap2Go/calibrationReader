@@ -3,7 +3,6 @@ package a2l
 import (
 	"errors"
 	"strconv"
-
 )
 
 type Characteristic struct {
@@ -54,11 +53,11 @@ type Characteristic struct {
 	// readWrite is set when the block holds READ_WRITE. The standard has the
 	// keyword at MEASUREMENT and INSTANCE only; description files that mark a
 	// CHARACTERISTIC with it are read, the module notes it (see Warnings).
-	readWrite               readWriteKeyword
-	refMemorySegment        refMemorySegment
-	stepSize                StepSize
-	symbolLink              symbolLink
-	virtualCharacteristic   []VirtualCharacteristic
+	readWrite             readWriteKeyword
+	refMemorySegment      refMemorySegment
+	stepSize              StepSize
+	symbolLink            symbolLink
+	virtualCharacteristic []VirtualCharacteristic
 }
 
 func parseCharacteristic(tok *tokenGenerator) (Characteristic, error) {

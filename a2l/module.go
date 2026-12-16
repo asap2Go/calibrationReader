@@ -5,18 +5,17 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
-
 )
 
 type Module struct {
-	Name                   string
-	nameSet                bool
-	longIdentifier         string
-	longIdentifierSet      bool
-	a2ml                   a2ml
+	Name              string
+	nameSet           bool
+	longIdentifier    string
+	longIdentifierSet bool
+	a2ml              a2ml
 	// a2mlCache holds the interpreted A2ML block (see Module.A2ML)
-	a2mlCache              *a2mlCache
-	errors                 []error
+	a2mlCache *a2mlCache
+	errors    []error
 	// warnings: what the parser put right (see Warnings)
 	warnings               []string
 	AxisPts                map[string]axisPts
@@ -942,7 +941,7 @@ type moduleParts struct {
 	variantCoding         []variantCoding
 	errors                []error
 	// overrun: the goroutine read past the end of its range
-	overrun               bool
+	overrun bool
 }
 
 func (p *moduleParts) flush() {
