@@ -46,8 +46,9 @@ import (
     "github.com/asap2Go/calibrationReader/v2/a2l"
 )
 ```
-The module needs Go 1.21 or newer, the first version with `log/slog`, and is developed with
-Go 1.27; the tests run on Linux and Windows.
+The module needs Go 1.27.5 or newer: go.mod asks for that release, so that every program that
+uses the library is built with the security fixes of the standard library up to it. The tests
+run on Linux and Windows.
 Its only dependency is [float16](https://github.com/x448/float16).
 
 ## Quick start
