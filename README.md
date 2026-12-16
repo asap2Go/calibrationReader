@@ -473,7 +473,9 @@ Not implemented:
   ```
 - Fuzz targets exist for the A2L parser, the A2ML grammar, formulas, quoted strings, the file
   encodings, both data file readers and the CDF reader, for example
-  `go test -run '^$' -fuzz FuzzParseA2L -fuzztime 1m ./a2l`.
+  `go test -run '^$' -fuzz FuzzParseA2L -fuzztime 1m ./a2l`. `tools/fuzz.sh` and
+  `tools/fuzz.ps1` run all targets one after the other, each for one minute or for the time given
+  (`tools/fuzz.sh 10s`).
 
 ## Repository layout
 ```
