@@ -216,6 +216,19 @@ func TestSetChecks(t *testing.T) {
 	if printed, err := command(t, append(args, "-ignore-monotony")...); err != nil || !strings.Contains(printed, "-> [1 2 3 2 5 6 7 8]\n") {
 		t.Errorf("an axis that turns, and is written: %v\n%s", err, printed)
 	}
+	// the two axes of the demo that declare a monotony take points of that kind only
+	for object, points := range map[string]struct{ refused, accepted, rule string }{
+		"ASAM.C.CURVE.STD_AXIS.MONOTONY_STRICT_INCREASE": {"1,2,2,4,5,6,7,8", "2,3,4,5,6,7,8,9", "not strictly increasing (MONOTONY STRICT_INCREASE) at point 2 (2 after 2)"},
+		"ASAM.C.CURVE.STD_AXIS.MONOTONY_STRICT_DECREASE": {"1,2,3,4,5,6,7,8", "9,8,7,6,5,4,3,2", "not strictly decreasing (MONOTONY STRICT_DECREASE) at point 1 (2 after 1)"},
+	} {
+		args := []string{"-a2l", demoA2L, "-data", demoData, "-out", out, "-set", object + "@X="}
+		if _, err := command(t, append(args[:7:7], args[7]+points.refused)...); err == nil || !strings.Contains(err.Error(), points.rule) {
+			t.Errorf("%s with the points %s: %v", object, points.refused, err)
+		}
+		if _, err := command(t, append(args[:7:7], args[7]+points.accepted)...); err != nil {
+			t.Errorf("%s with the points %s: %v", object, points.accepted, err)
+		}
+	}
 }
 
 // Calls that cannot work say why, and write no file.

@@ -114,7 +114,7 @@ func run() error {
 	raw := flag.Bool("raw", false, "values are ECU internal values instead of physical values")
 	ignoreLimits := flag.Bool("ignore-limits", false, "write values outside the limits of the object")
 	ignoreReadOnly := flag.Bool("ignore-read-only", false, "write objects marked READ_ONLY")
-	ignoreMonotony := flag.Bool("ignore-monotony", false, "write axis points that are not monotonic")
+	ignoreMonotony := flag.Bool("ignore-monotony", false, "write axis points that do not have the monotony of their axis (MONOTONY, or without it: neither rising nor falling throughout)")
 	noDeps := flag.Bool("no-dependents", false, "do not recalculate DEPENDENT_CHARACTERISTICs")
 	verbose := flag.Bool("verbose", false, "print warnings and errors of the parsers to stderr")
 	var sets setFlags

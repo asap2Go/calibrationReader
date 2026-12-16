@@ -23,8 +23,11 @@ type WriteOptions struct {
 	IgnoreLimits bool
 	// IgnoreReadOnly writes objects marked READ_ONLY.
 	IgnoreReadOnly bool
-	// IgnoreMonotony writes axis points that are neither rising nor falling
-	// throughout (repeated points are always accepted).
+	// IgnoreMonotony writes axis points that do not have the monotony the
+	// axis declares with MONOTONY (STRICT_INCREASE, MON_DECREASE, ...), and,
+	// for an axis without the keyword, points that are neither rising nor
+	// falling throughout. Without the keyword repeated points are accepted;
+	// an axis declared NOT_MON takes any points.
 	IgnoreMonotony bool
 }
 
@@ -395,19 +398,61 @@ func checkLimits(what string, phys []float64, lo, hi float64, set bool, opt Writ
 	return nil
 }
 
-// checkMonotony rejects axis points that change direction.
-func checkMonotony(what string, pts []float64, opt WriteOptions) error {
+// checkMonotony rejects axis points that do not have the monotony their
+// axis asks for with MONOTONY. pts are the internal values of the points in
+// the order of their index.
+//
+// The standard gives the seven kinds, says that they refer to the internal
+// values and not to the physical ones, and leaves the check to the tool
+// where the keyword is missing. Then, as for MONOTONOUS, the points must not
+// change their direction, and equal neighbours are accepted. NOT_MON asks
+// for no monotony at all.
+//
+// What the standard does not say in so many words is whether the monotony
+// an axis declares is that of its points or that of the function values
+// along it. It is taken as that of the axis points:
+// OVERWRITE may only change it where the type describes an axis, and the
+// demo file that comes with the standard declares two axes STRICT_INCREASE
+// and STRICT_DECREASE whose points rise and fall, in the order of their
+// index although they are stored with INDEX_DECR, while the function values
+// of these curves do neither.
+func checkMonotony(what string, pts []float64, want Monotony, opt WriteOptions) error {
 	if opt.IgnoreMonotony {
 		return nil
 	}
-	dir := 0.0
+	kind := monotonous
+	if want.monotonySet {
+		kind = want.monotony
+	}
+	var rising, falling, strict bool
+	var rule string
+	switch kind {
+	case monIncrease:
+		rising, rule = true, "increasing"
+	case strictIncrease:
+		rising, strict, rule = true, true, "strictly increasing"
+	case monDecrease:
+		falling, rule = true, "decreasing"
+	case strictDecrease:
+		falling, strict, rule = true, true, "strictly decreasing"
+	case strictMon:
+		strict, rule = true, "strictly monotonic"
+	case monotonous:
+		rule = "monotonic"
+	default: // NOT_MON, or a value that is none
+		return nil
+	}
+	if want.monotonySet {
+		rule += " (MONOTONY " + string(kind) + ")"
+	}
+	dir := 0.0 // the direction of the points so far
 	for i := 1; i < len(pts); i++ {
 		d := pts[i] - pts[i-1]
-		if d == 0 {
+		if d == 0 && !strict {
 			continue
 		}
-		if dir != 0 && (d > 0) != (dir > 0) {
-			return fmt.Errorf("%s: axis points are not monotonic at point %d (%v after %v)", what, i, pts[i], pts[i-1])
+		if d == 0 || rising && d < 0 || falling && d > 0 || dir != 0 && (d > 0) != (dir > 0) {
+			return fmt.Errorf("%s: axis points are not %s at point %d (%v after %v)", what, rule, i, pts[i], pts[i-1])
 		}
 		dir = d
 	}
@@ -561,7 +606,7 @@ func (m *Module) writeAxisPts(name string, mem WritableMemory, vals []float64, i
 	if err := checkLimits(obj, phys, lo, hi, set, opt); err != nil {
 		return err
 	}
-	if err := checkMonotony(obj, raw, opt); err != nil {
+	if err := checkMonotony(obj, raw, ap.monotony, opt); err != nil {
 		return err
 	}
 	if m.differenceDeposit(ap.deposit) {
@@ -626,7 +671,7 @@ func (m *Module) writeAxis(name string, axis int, mem WritableMemory, vals []flo
 	if err := checkLimits(obj, phys, ad.lowerLimit, ad.upperLimit, ad.lowerLimitSet && ad.upperLimitSet, opt); err != nil {
 		return err
 	}
-	if err := checkMonotony(obj, raw, opt); err != nil {
+	if err := checkMonotony(obj, raw, ad.monotony, opt); err != nil {
 		return err
 	}
 	if m.differenceDeposit(ad.deposit) {

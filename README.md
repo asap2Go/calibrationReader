@@ -150,6 +150,11 @@ The other write functions follow the same pattern:
 | `WriteText` | values of a verbal conversion by their texts |
 | `WriteString` | an ASCII object |
 
+Before anything is written the values are checked, and a value that fails leaves the memory
+as it was: the limits of the object, READ_ONLY, and for axis points the monotony their axis
+declares with MONOTONY (STRICT_INCREASE, MON_DECREASE, ...; without the keyword the points must
+not change their direction). `a2l.WriteOptions` switches each of these checks off.
+
 `SaveData` takes the original file record by record and rewrites only the records whose data
 bytes changed, so a diff of the two files shows exactly the change. It refuses to overwrite the
 original and reads the new file back before it returns.

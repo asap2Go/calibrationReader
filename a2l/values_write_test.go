@@ -291,3 +291,114 @@ func TestUpdateDependents(t *testing.T) {
 		t.Errorf("limit violation of a dependent not reported: %v", err)
 	}
 }
+
+// Axis points are written only with the monotony their axis declares. The
+// keyword speaks of the internal values in the order of their index, so a
+// conversion that turns the direction around and a layout that stores the
+// points from the last to the first do not change what is accepted.
+func TestMonotonyOfWrittenAxisPoints(t *testing.T) {
+	kinds := []string{"", "MON_INCREASE", "STRICT_INCREASE", "MON_DECREASE", "STRICT_DECREASE", "MONOTONOUS", "STRICT_MON", "NOT_MON"}
+	var text strings.Builder
+	text.WriteString(`
+/begin RECORD_LAYOUT RL_AX AXIS_PTS_X 1 SBYTE INDEX_INCR DIRECT /end RECORD_LAYOUT
+/begin RECORD_LAYOUT RL_CU AXIS_PTS_X 1 SBYTE INDEX_DECR DIRECT FNC_VALUES 2 SBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+/begin COMPU_METHOD CM_NEG "" LINEAR "%4.0" "" COEFFS_LINEAR -1 0 /end COMPU_METHOD
+/begin AXIS_PTS NEG "" 0x80 NO_INPUT_QUANTITY RL_AX 0 CM_NEG 4 -100 100 MONOTONY STRICT_INCREASE /end AXIS_PTS
+/begin TYPEDEF_AXIS T_AX "" NO_INPUT_QUANTITY RL_AX 0 NO_COMPU_METHOD 4 -100 100 MONOTONY STRICT_INCREASE /end TYPEDEF_AXIS
+/begin INSTANCE AsTyped "" T_AX 0x90 /end INSTANCE
+/begin INSTANCE Overwritten "" T_AX 0x98
+  /begin OVERWRITE THIS 0 MONOTONY MON_DECREASE /end OVERWRITE
+/end INSTANCE
+`)
+	for i, kind := range kinds {
+		keyword := ""
+		if kind != "" {
+			keyword = "MONOTONY " + kind
+		}
+		fmt.Fprintf(&text, "/begin AXIS_PTS AX%d \"\" 0x%X NO_INPUT_QUANTITY RL_AX 0 NO_COMPU_METHOD 4 -100 100 %s /end AXIS_PTS\n", i, 8*i, keyword)
+		fmt.Fprintf(&text, `/begin CHARACTERISTIC CU%d "" CURVE 0x%X RL_CU 0 NO_COMPU_METHOD -100 100
+  /begin AXIS_DESCR STD_AXIS NO_INPUT_QUANTITY NO_COMPU_METHOD 4 -100 100 %s /end AXIS_DESCR
+/end CHARACTERISTIC
+`, i, 0x40+8*i, keyword)
+	}
+	m := parseSnippet(t, text.String())
+	if errs := m.InstanceErrors(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	mem := &rwMem{0, make([]byte, 0x100)}
+	points := map[string][]float64{
+		"rising": {1, 2, 3, 4}, "rising with two alike": {1, 2, 2, 4}, "falling": {4, 3, 2, 1}, "falling with two alike": {4, 2, 2, 1},
+		"all alike": {5, 5, 5, 5}, "up and down": {1, 3, 2, 4}, "down and up": {4, 1, 2, 0},
+	}
+	// what each kind refuses, with the point at which it does
+	refused := map[string]map[string]string{
+		"": {"up and down": "not monotonic at point 2 (2 after 3)", "down and up": "not monotonic at point 2 (2 after 1)"},
+		"MON_INCREASE": {"falling": "not increasing (MONOTONY MON_INCREASE) at point 1 (3 after 4)", "falling with two alike": "point 1",
+			"up and down": "point 2 (2 after 3)", "down and up": "point 1"},
+		"STRICT_INCREASE": {"rising with two alike": "not strictly increasing (MONOTONY STRICT_INCREASE) at point 2 (2 after 2)",
+			"falling": "point 1", "falling with two alike": "point 1", "all alike": "point 1 (5 after 5)", "up and down": "point 2", "down and up": "point 1"},
+		"MON_DECREASE": {"rising": "not decreasing (MONOTONY MON_DECREASE) at point 1 (2 after 1)", "rising with two alike": "point 1",
+			"up and down": "point 1", "down and up": "point 2 (2 after 1)"},
+		"STRICT_DECREASE": {"rising": "point 1", "rising with two alike": "point 1", "all alike": "point 1",
+			"falling with two alike": "not strictly decreasing (MONOTONY STRICT_DECREASE) at point 2 (2 after 2)", "up and down": "point 1", "down and up": "point 2"},
+		"MONOTONOUS": {"up and down": "not monotonic (MONOTONY MONOTONOUS) at point 2 (2 after 3)", "down and up": "point 2"},
+		"STRICT_MON": {"rising with two alike": "not strictly monotonic (MONOTONY STRICT_MON) at point 2 (2 after 2)", "falling with two alike": "point 2",
+			"all alike": "point 1", "up and down": "point 2", "down and up": "point 2"},
+		"NOT_MON": {},
+	}
+	for i, kind := range kinds {
+		for what, pts := range points {
+			want := refused[kind][what]
+			for _, write := range []struct {
+				object string
+				do     func(opt WriteOptions) error
+				read   func() []float64
+			}{
+				{fmt.Sprintf("AXIS_PTS AX%d", i),
+					func(opt WriteOptions) error { return m.WriteRaw(fmt.Sprintf("AX%d", i), mem, pts, opt) },
+					func() []float64 { v, _ := m.ReadValues(fmt.Sprintf("AX%d", i), mem); return v.Raw }},
+				{fmt.Sprintf("CHARACTERISTIC CU%d axis X", i),
+					func(opt WriteOptions) error { return m.WriteAxisRaw(fmt.Sprintf("CU%d", i), 0, mem, pts, opt) },
+					func() []float64 { v, _ := m.ReadValues(fmt.Sprintf("CU%d", i), mem); return v.Axes[0].Raw }},
+			} {
+				before := write.read()
+				err := write.do(WriteOptions{})
+				switch {
+				case want == "" && (err != nil || !reflect.DeepEqual(write.read(), pts)):
+					t.Errorf("%s (MONOTONY %q), points %s: %v, the points are %v", write.object, kind, what, err, write.read())
+				case want != "" && (err == nil || !strings.HasPrefix(err.Error(), write.object+": axis points are not ") || !strings.Contains(err.Error(), want)):
+					t.Errorf("%s (MONOTONY %q), points %s: %v, want an error with %q", write.object, kind, what, err, want)
+				case want != "" && !reflect.DeepEqual(write.read(), before):
+					t.Errorf("%s (MONOTONY %q), points %s: the refused points changed the object to %v", write.object, kind, what, write.read())
+				}
+				if err := write.do(WriteOptions{IgnoreMonotony: true}); err != nil || !reflect.DeepEqual(write.read(), pts) {
+					t.Errorf("%s (MONOTONY %q), points %s, without the check: %v, the points are %v", write.object, kind, what, err, write.read())
+				}
+			}
+		}
+	}
+	// the curves store their points from the last to the first
+	if err := m.WriteAxisRaw("CU2", 0, mem, []float64{1, 2, 3, 4}, WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := mem.ReadBytes(0x40+8*2, 4); !reflect.DeepEqual(b, []byte{4, 3, 2, 1}) {
+		t.Errorf("the strictly rising points of CU2 in memory: %v", b)
+	}
+	// physical values that fall are internal values that rise
+	if err := m.WritePhys("NEG", mem, []float64{4, 3, 2, 1}, WriteOptions{}); err != nil {
+		t.Errorf("falling physical values of rising internal ones: %v", err)
+	}
+	if err := m.WritePhys("NEG", mem, []float64{1, 2, 3, 4}, WriteOptions{}); err == nil || !strings.Contains(err.Error(), "not strictly increasing (MONOTONY STRICT_INCREASE) at point 1 (-2 after -1)") {
+		t.Errorf("rising physical values of falling internal ones: %v", err)
+	}
+	// an instance has the monotony of its type, or the one that overwrites it
+	if err := m.WriteRaw("AsTyped", mem, []float64{4, 3, 2, 1}, WriteOptions{}); err == nil || !strings.Contains(err.Error(), "MONOTONY STRICT_INCREASE") {
+		t.Errorf("falling points for an instance of a strictly rising type: %v", err)
+	}
+	if err := m.WriteRaw("Overwritten", mem, []float64{4, 3, 3, 1}, WriteOptions{}); err != nil {
+		t.Errorf("falling points for an instance overwritten to fall: %v", err)
+	}
+	if err := m.WriteRaw("Overwritten", mem, []float64{1, 2, 3, 4}, WriteOptions{}); err == nil || !strings.Contains(err.Error(), "MONOTONY MON_DECREASE") {
+		t.Errorf("rising points for an instance overwritten to fall: %v", err)
+	}
+}
